@@ -1,4 +1,5 @@
 using TaskManager.Application;
+using TaskManager.Api.Authorization;
 using TaskManager.Api.Extensions;
 using TaskManager.Infrastructure;
 
@@ -7,6 +8,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddJwtAuthentication();
+builder.Services.AddAuthorizationPolicies();
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
