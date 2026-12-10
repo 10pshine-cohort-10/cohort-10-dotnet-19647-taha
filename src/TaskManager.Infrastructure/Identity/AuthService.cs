@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using TaskManager.Application.Auth;
 using TaskManager.Domain.Constants;
 using TaskManager.Domain.Entities;
@@ -10,11 +11,16 @@ public sealed class AuthService : IAuthService
 {
     private readonly UserManager<User> _userManager;
     private readonly ITokenService _tokenService;
+    private readonly ILogger<AuthService> _logger;
 
-    public AuthService(UserManager<User> userManager, ITokenService tokenService)
+    public AuthService(
+        UserManager<User> userManager,
+        ITokenService tokenService,
+        ILogger<AuthService> logger)
     {
         _userManager = userManager ?? throw new ArgumentNullException(nameof(userManager));
         _tokenService = tokenService ?? throw new ArgumentNullException(nameof(tokenService));
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
     public async Task<AuthResult> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken = default)
@@ -25,6 +31,7 @@ public sealed class AuthService : IAuthService
         var existingUser = await FindByEmailIncludingDeletedAsync(request.Email, cancellationToken);
         if (existingUser?.IsDeleted == true)
         {
+            _logger.LogWarning("Registration rejected for deactivated account {Email}", request.Email);
             return AuthResult.Fail(
                 AuthFailure.Validation,
                 "One or more validation errors occurred.",
@@ -44,6 +51,7 @@ public sealed class AuthService : IAuthService
         var createResult = await _userManager.CreateAsync(user, request.Password);
         if (!createResult.Succeeded)
         {
+            _logger.LogWarning("Registration rejected for {Email} due to identity validation errors", request.Email);
             var errors = createResult.Errors
                 .GroupBy(error => MapIdentityErrorField(error.Code))
                 .ToDictionary(
@@ -54,7 +62,9 @@ public sealed class AuthService : IAuthService
         }
 
         await AssignDefaultRoleAsync(user);
-        return AuthResult.Success(await CreateResponseAsync(user));
+        var response = await CreateResponseAsync(user);
+        _logger.LogInformation("User registered {UserId} {Email}", user.Id, request.Email);
+        return AuthResult.Success(response);
     }
 
     public async Task<AuthResult> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
@@ -65,6 +75,7 @@ public sealed class AuthService : IAuthService
         var user = await FindByEmailIncludingDeletedAsync(request.Email, cancellationToken);
         if (user is null)
         {
+            _logger.LogWarning("Login failed for unknown email {Email}", request.Email);
             return AuthResult.Fail(AuthFailure.InvalidCredentials, "Invalid email or password.");
         }
 
@@ -73,9 +84,11 @@ public sealed class AuthService : IAuthService
             if (!await _userManager.CheckPasswordAsync(user, request.Password))
             {
                 await _userManager.AccessFailedAsync(user);
+                _logger.LogWarning("Login failed for deactivated user {UserId} {Email}", user.Id, request.Email);
                 return AuthResult.Fail(AuthFailure.InvalidCredentials, "Invalid email or password.");
             }
 
+            _logger.LogWarning("Login rejected for deactivated user {UserId} {Email}", user.Id, request.Email);
             return AuthResult.Fail(
                 AuthFailure.AccountDeleted,
                 "This account has been deactivated. Contact an administrator.");
@@ -83,19 +96,27 @@ public sealed class AuthService : IAuthService
 
         if (await _userManager.IsLockedOutAsync(user))
         {
+            _logger.LogWarning("Login failed for locked out user {UserId} {Email}", user.Id, request.Email);
             return AuthResult.Fail(AuthFailure.LockedOut, "This account is locked out.");
         }
 
         if (!await _userManager.CheckPasswordAsync(user, request.Password))
         {
             await _userManager.AccessFailedAsync(user);
-            return await _userManager.IsLockedOutAsync(user)
-                ? AuthResult.Fail(AuthFailure.LockedOut, "This account is locked out.")
-                : AuthResult.Fail(AuthFailure.InvalidCredentials, "Invalid email or password.");
+            if (await _userManager.IsLockedOutAsync(user))
+            {
+                _logger.LogWarning("Login failed for locked out user {UserId} {Email}", user.Id, request.Email);
+                return AuthResult.Fail(AuthFailure.LockedOut, "This account is locked out.");
+            }
+
+            _logger.LogWarning("Login failed due to invalid credentials for {UserId} {Email}", user.Id, request.Email);
+            return AuthResult.Fail(AuthFailure.InvalidCredentials, "Invalid email or password.");
         }
 
         await _userManager.ResetAccessFailedCountAsync(user);
-        return AuthResult.Success(await CreateResponseAsync(user));
+        var authResponse = await CreateResponseAsync(user);
+        _logger.LogInformation("User logged in {UserId} {Email}", user.Id, request.Email);
+        return AuthResult.Success(authResponse);
     }
 
     private async Task<User?> FindByEmailIncludingDeletedAsync(string email, CancellationToken cancellationToken)
