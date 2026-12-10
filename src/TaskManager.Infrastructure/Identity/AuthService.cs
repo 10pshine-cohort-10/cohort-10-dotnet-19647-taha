@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using TaskManager.Application.Auth;
+using TaskManager.Domain.Constants;
 using TaskManager.Domain.Entities;
 
 namespace TaskManager.Infrastructure.Identity;
@@ -37,6 +38,7 @@ public sealed class AuthService : IAuthService
             return AuthResult.Fail(AuthFailure.Validation, "One or more validation errors occurred.", errors);
         }
 
+        await AssignDefaultRoleAsync(user);
         return AuthResult.Success(await CreateResponseAsync(user));
     }
 
@@ -72,6 +74,16 @@ public sealed class AuthService : IAuthService
     {
         var roles = await _userManager.GetRolesAsync(user);
         return new AuthResponse(user.Id, user.Email ?? string.Empty, user.FullName, roles.ToArray());
+    }
+
+    private async Task AssignDefaultRoleAsync(User user)
+    {
+        var result = await _userManager.AddToRoleAsync(user, Roles.User);
+        if (!result.Succeeded)
+        {
+            var errors = string.Join(", ", result.Errors.Select(error => error.Description));
+            throw new InvalidOperationException($"Could not assign the User role: {errors}");
+        }
     }
 
     private static string MapIdentityErrorField(string errorCode)
