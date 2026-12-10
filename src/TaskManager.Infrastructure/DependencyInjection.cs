@@ -2,7 +2,9 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using TaskManager.Application.Auth;
 using TaskManager.Domain.Entities;
+using TaskManager.Infrastructure.Identity;
 using TaskManager.Infrastructure.Persistence;
 
 namespace TaskManager.Infrastructure;
@@ -35,6 +37,7 @@ public static class DependencyInjection
         services.AddIdentityCore<User>(ConfigureIdentity)
             .AddRoles<IdentityRole<Guid>>()
             .AddEntityFrameworkStores<AppDbContext>();
+        services.AddScoped<IAuthService, AuthService>();
 
         return services;
     }
