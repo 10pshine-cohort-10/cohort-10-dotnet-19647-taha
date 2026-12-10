@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using TaskManager.Application.Auth;
 using TaskManager.Domain.Constants;
 using TaskManager.Domain.Entities;
+using TaskManager.Infrastructure.Persistence;
 
 namespace TaskManager.Infrastructure.Identity;
 
@@ -11,15 +12,18 @@ public sealed class AuthService : IAuthService
 {
     private readonly UserManager<User> _userManager;
     private readonly ITokenService _tokenService;
+    private readonly AppDbContext _context;
     private readonly ILogger<AuthService> _logger;
 
     public AuthService(
         UserManager<User> userManager,
         ITokenService tokenService,
+        AppDbContext context,
         ILogger<AuthService> logger)
     {
         _userManager = userManager ?? throw new ArgumentNullException(nameof(userManager));
         _tokenService = tokenService ?? throw new ArgumentNullException(nameof(tokenService));
+        _context = context ?? throw new ArgumentNullException(nameof(context));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
@@ -48,6 +52,10 @@ public sealed class AuthService : IAuthService
             FullName = request.FullName,
         };
 
+        // User creation and role assignment succeed or fail together.
+        // Leaving this scope without CommitAsync (an early return or an exception) rolls both back.
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+
         var createResult = await _userManager.CreateAsync(user, request.Password);
         if (!createResult.Succeeded)
         {
@@ -62,6 +70,8 @@ public sealed class AuthService : IAuthService
         }
 
         await AssignDefaultRoleAsync(user);
+        await transaction.CommitAsync(cancellationToken);
+
         var response = await CreateResponseAsync(user);
         _logger.LogInformation("User registered {UserId} {Email}", user.Id, request.Email);
         return AuthResult.Success(response);

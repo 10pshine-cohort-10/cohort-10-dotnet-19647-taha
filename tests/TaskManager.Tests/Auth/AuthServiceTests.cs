@@ -6,6 +6,7 @@ using TaskManager.Domain.Constants;
 using TaskManager.Domain.Entities;
 using TaskManager.Infrastructure;
 using TaskManager.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace TaskManager.Tests.Auth;
 
@@ -175,7 +176,9 @@ public sealed class AuthServiceTests
         var databaseName = Guid.NewGuid().ToString();
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddDbContext<AppDbContext>(options => options.UseInMemoryDatabase(databaseName));
+                services.AddDbContext<AppDbContext>(options => options
+            .UseInMemoryDatabase(databaseName)
+            .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning)));
         services.AddIdentityServices();
         services.AddSingleton<ITokenService, FakeTokenService>();
         return services.BuildServiceProvider();
