@@ -74,29 +74,45 @@ public sealed class DatabaseInitializer
         }
 
         var normalizedEmail = _userManager.NormalizeEmail(_seedAdmin.Email);
-        var admin = await _userManager.Users
+        var existing = await _userManager.Users
             .IgnoreQueryFilters()
             .SingleOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail, cancellationToken);
 
-        if (admin is null)
+        if (existing is not null)
         {
-            admin = new User
+            // Never promote an existing account on the strength of its email alone.
+            // The registrant chose their own password, so they could be anyone.
+            if (await _userManager.IsInRoleAsync(existing, Roles.Admin))
             {
-                UserName = _seedAdmin.Email,
-                Email = _seedAdmin.Email,
-                EmailConfirmed = true,
-                FullName = _seedAdmin.FullName,
-            };
+                _logger.LogInformation("Default admin {Email} already exists", _seedAdmin.Email);
+            }
+            else
+            {
+                _logger.LogError(
+                    "An account with {Email} already exists without the Admin role, so it was not promoted. " +
+                    "Use a different SeedAdmin:Email or remove that account.",
+                    _seedAdmin.Email);
+            }
 
-            EnsureSucceeded(await _userManager.CreateAsync(admin, _seedAdmin.Password), "create the default admin");
-            _logger.LogInformation("Created default admin {Email}", _seedAdmin.Email);
+            return;
         }
 
-        if (!await _userManager.IsInRoleAsync(admin, Roles.Admin))
+        var admin = new User
         {
-            EnsureSucceeded(await _userManager.AddToRoleAsync(admin, Roles.Admin), "assign the Admin role");
-            _logger.LogInformation("Assigned role {Role} to {Email}", Roles.Admin, _seedAdmin.Email);
-        }
+            UserName = _seedAdmin.Email,
+            Email = _seedAdmin.Email,
+            EmailConfirmed = true,
+            FullName = _seedAdmin.FullName,
+        };
+
+        // Create and role assignment succeed together, so a failure can't leave an admin without the role.
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+
+        EnsureSucceeded(await _userManager.CreateAsync(admin, _seedAdmin.Password), "create the default admin");
+        EnsureSucceeded(await _userManager.AddToRoleAsync(admin, Roles.Admin), "assign the Admin role");
+        await transaction.CommitAsync(cancellationToken);
+
+        _logger.LogInformation("Created default admin {Email}", _seedAdmin.Email);
     }
 
     private static void EnsureSucceeded(IdentityResult result, string action)
