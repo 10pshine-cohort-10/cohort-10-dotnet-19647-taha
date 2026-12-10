@@ -2,6 +2,7 @@ using Microsoft.Extensions.Hosting;
 using Serilog;
 using TaskManager.Api.Authorization;
 using TaskManager.Api.Extensions;
+using TaskManager.Api.Middleware; // <<< replace with the line printed by the command above
 using TaskManager.Application;
 using TaskManager.Infrastructure;
 
@@ -32,7 +33,7 @@ try
     await app.Services.InitialiseDatabaseAsync();
 
     app.UseSerilogRequestLogging();
-    // Put the base's exception middleware line here if Program.cs had one.
+    app.UseMiddleware<ExceptionHandlingMiddleware>();
 
     if (app.Environment.IsDevelopment())
     {
@@ -49,7 +50,8 @@ try
 }
 catch (Exception ex) when (ex is not HostAbortedException)
 {
-    Log.Fatal(ex, "TaskManager API terminated unexpectedly");
+    Log.Fatal(ex, "Application terminated unexpectedly");
+    Environment.ExitCode = 1;
 }
 finally
 {
