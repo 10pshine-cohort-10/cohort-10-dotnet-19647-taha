@@ -10,6 +10,8 @@ builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
+await app.Services.InitialiseDatabaseAsync();
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
