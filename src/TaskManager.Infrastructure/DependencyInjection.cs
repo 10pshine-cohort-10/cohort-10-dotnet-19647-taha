@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using TaskManager.Application.Auth;
+using TaskManager.Application.Users;
 using TaskManager.Domain.Entities;
 using TaskManager.Infrastructure.Identity;
 using TaskManager.Infrastructure.Persistence;
@@ -44,6 +45,7 @@ public static class DependencyInjection
             .AddRoles<IdentityRole<Guid>>()
             .AddEntityFrameworkStores<AppDbContext>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IUserProfileService, UserProfileService>();
         services.AddSingleton<ITokenService, JwtTokenService>();
 
         return services;
