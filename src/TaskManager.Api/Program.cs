@@ -1,10 +1,12 @@
 using TaskManager.Application;
+using TaskManager.Api.Extensions;
 using TaskManager.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddJwtAuthentication();
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
@@ -18,6 +20,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 

@@ -8,10 +8,12 @@ namespace TaskManager.Infrastructure.Identity;
 public sealed class AuthService : IAuthService
 {
     private readonly UserManager<User> _userManager;
+    private readonly ITokenService _tokenService;
 
-    public AuthService(UserManager<User> userManager)
+    public AuthService(UserManager<User> userManager, ITokenService tokenService)
     {
         _userManager = userManager ?? throw new ArgumentNullException(nameof(userManager));
+        _tokenService = tokenService ?? throw new ArgumentNullException(nameof(tokenService));
     }
 
     public async Task<AuthResult> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken = default)
@@ -73,7 +75,14 @@ public sealed class AuthService : IAuthService
     private async Task<AuthResponse> CreateResponseAsync(User user)
     {
         var roles = await _userManager.GetRolesAsync(user);
-        return new AuthResponse(user.Id, user.Email ?? string.Empty, user.FullName, roles.ToArray());
+        var accessToken = _tokenService.CreateToken(user, roles);
+        return new AuthResponse(
+            user.Id,
+            user.Email ?? string.Empty,
+            user.FullName,
+            roles.ToArray(),
+            accessToken.Token,
+            accessToken.ExpiresAt);
     }
 
     private async Task AssignDefaultRoleAsync(User user)

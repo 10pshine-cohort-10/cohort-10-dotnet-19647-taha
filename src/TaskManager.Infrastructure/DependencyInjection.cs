@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using TaskManager.Application.Auth;
 using TaskManager.Domain.Entities;
 using TaskManager.Infrastructure.Identity;
@@ -24,6 +25,11 @@ public static class DependencyInjection
 
         services.AddDbContext<AppDbContext>(options => options.UseSqlServer(connectionString));
         services.AddOptions<SeedAdminOptions>().Bind(configuration.GetSection(SeedAdminOptions.SectionName));
+        services.AddOptions<JwtOptions>()
+            .Bind(configuration.GetSection(JwtOptions.SectionName))
+            .Validate(options => options.IsValid(), "JWT configuration is invalid.")
+            .ValidateOnStart();
+        services.TryAddSingleton<TimeProvider>(TimeProvider.System);
         services.AddScoped<DatabaseInitializer>();
         services.AddIdentityServices();
 
@@ -38,6 +44,7 @@ public static class DependencyInjection
             .AddRoles<IdentityRole<Guid>>()
             .AddEntityFrameworkStores<AppDbContext>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddSingleton<ITokenService, JwtTokenService>();
 
         return services;
     }
