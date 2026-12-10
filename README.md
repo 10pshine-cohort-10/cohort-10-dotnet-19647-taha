@@ -45,7 +45,9 @@ $bytes = New-Object byte[] 48
 dotnet user-secrets set "Jwt:Key" ([Convert]::ToBase64String($bytes)) --project src/TaskManager.Api
 
 # Password for the default admin (admin@taskmanager.local). Without it, no admin is created.
-dotnet user-secrets set "SeedAdmin:Password" "Admin@12345" --project src/TaskManager.Api
+# Choose your own: at least 8 characters with an uppercase letter, a lowercase letter and a number.
+dotnet user-secrets set "SeedAdmin:Password" "<your-unique-admin-password>" --project src/TaskManager.
+Api--project src/TaskManager.Api
 ```
 
 Then trust the dev HTTPS certificate once:
