@@ -1,11 +1,13 @@
+using Microsoft.Extensions.Hosting;
 using Serilog;
-using TaskManager.Application;
 using TaskManager.Api.Authorization;
 using TaskManager.Api.Extensions;
+using TaskManager.Application;
 using TaskManager.Infrastructure;
 
-// your existing bootstrap logger line from the base
-Log.Logger = new LoggerConfiguration().WriteTo.Console().CreateBootstrapLogger();
+Log.Logger = new LoggerConfiguration()
+    .WriteTo.Console()
+    .CreateBootstrapLogger();
 
 try
 {
@@ -13,7 +15,6 @@ try
 
     var builder = WebApplication.CreateBuilder(args);
 
-    // your existing builder.Host.UseSerilog(...) line from the base
     builder.Host.UseSerilog((context, services, configuration) => configuration
         .ReadFrom.Configuration(context.Configuration)
         .ReadFrom.Services(services));
@@ -31,7 +32,8 @@ try
     await app.Services.InitialiseDatabaseAsync();
 
     app.UseSerilogRequestLogging();
-    // your existing exception middleware line from the base, if it has one
+    // Put the base's exception middleware line here if Program.cs had one.
+
     if (app.Environment.IsDevelopment())
     {
         app.MapOpenApi();
