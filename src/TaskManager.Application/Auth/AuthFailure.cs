@@ -6,4 +6,5 @@ public enum AuthFailure
     Validation,
     InvalidCredentials,
     LockedOut,
+    AccountDeleted,
 }

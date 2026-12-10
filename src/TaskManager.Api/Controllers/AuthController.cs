@@ -61,6 +61,10 @@ public sealed class AuthController : ControllerBase
                 statusCode: StatusCodes.Status403Forbidden,
                 title: "Forbidden",
                 detail: result.Message),
+            AuthFailure.AccountDeleted => Problem(
+                statusCode: StatusCodes.Status403Forbidden,
+                title: "Forbidden",
+                detail: result.Message),
             _ => Problem(statusCode: StatusCodes.Status500InternalServerError),
         };
     }

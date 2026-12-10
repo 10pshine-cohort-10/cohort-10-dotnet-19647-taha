@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using TaskManager.Application.Auth;
 using TaskManager.Domain.Constants;
 using TaskManager.Domain.Entities;
@@ -20,6 +21,18 @@ public sealed class AuthService : IAuthService
     {
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
+
+        var existingUser = await FindByEmailIncludingDeletedAsync(request.Email, cancellationToken);
+        if (existingUser?.IsDeleted == true)
+        {
+            return AuthResult.Fail(
+                AuthFailure.Validation,
+                "One or more validation errors occurred.",
+                new Dictionary<string, string[]>
+                {
+                    ["email"] = ["This email is already registered."],
+                });
+        }
 
         var user = new User
         {
@@ -49,10 +62,23 @@ public sealed class AuthService : IAuthService
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var user = await _userManager.FindByEmailAsync(request.Email);
+        var user = await FindByEmailIncludingDeletedAsync(request.Email, cancellationToken);
         if (user is null)
         {
             return AuthResult.Fail(AuthFailure.InvalidCredentials, "Invalid email or password.");
+        }
+
+        if (user.IsDeleted)
+        {
+            if (!await _userManager.CheckPasswordAsync(user, request.Password))
+            {
+                await _userManager.AccessFailedAsync(user);
+                return AuthResult.Fail(AuthFailure.InvalidCredentials, "Invalid email or password.");
+            }
+
+            return AuthResult.Fail(
+                AuthFailure.AccountDeleted,
+                "This account has been deactivated. Contact an administrator.");
         }
 
         if (await _userManager.IsLockedOutAsync(user))
@@ -70,6 +96,19 @@ public sealed class AuthService : IAuthService
 
         await _userManager.ResetAccessFailedCountAsync(user);
         return AuthResult.Success(await CreateResponseAsync(user));
+    }
+
+    private async Task<User?> FindByEmailIncludingDeletedAsync(string email, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            return null;
+        }
+
+        var normalizedEmail = _userManager.NormalizeEmail(email);
+        return await _userManager.Users
+            .IgnoreQueryFilters()
+            .SingleOrDefaultAsync(user => user.NormalizedEmail == normalizedEmail, cancellationToken);
     }
 
     private async Task<AuthResponse> CreateResponseAsync(User user)
