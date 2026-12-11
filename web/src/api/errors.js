@@ -14,7 +14,9 @@ function toMessages(value) {
 
 export function parseApiError(error, knownFields = [], fallback = DEFAULT_FALLBACK) {
   if (!error?.response) {
-    return { message: NETWORK_ERROR_MESSAGE, fieldErrors: {} }
+    // Only a request that was sent and got no answer is a network problem.
+    const message = error?.isAxiosError ? NETWORK_ERROR_MESSAGE : error?.message || fallback
+    return { message, fieldErrors: {} }
   }
 
   const problem = error.response.data

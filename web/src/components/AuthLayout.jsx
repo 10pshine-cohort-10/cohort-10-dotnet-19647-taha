@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router'
+import { NavLink, useLocation } from 'react-router'
 import Footer from './Footer.jsx'
 import Logo from './Logo.jsx'
 import StatusMarker from './ui/StatusMarker.jsx'
@@ -16,6 +16,9 @@ const tabs = [
 ]
 
 export default function AuthLayout({ title, subtitle, children }) {
+  const from = useLocation().state?.from
+  const tabState = from ? { from } : undefined
+
   return (
     <div className="page-frame">
       <header className="auth-topbar">
@@ -53,7 +56,7 @@ export default function AuthLayout({ title, subtitle, children }) {
           <div className="auth-layout__card">
             <nav className="auth-tabs" aria-label="Account">
               {tabs.map(({ to, label }) => (
-                <NavLink key={to} to={to} className="auth-tabs__link">
+                <NavLink key={to} to={to} state={tabState} className="auth-tabs__link">
                   {label}
                 </NavLink>
               ))}

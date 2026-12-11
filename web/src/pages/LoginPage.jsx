@@ -29,6 +29,7 @@ export default function LoginPage() {
     const { name, value } = event.target
     setValues((current) => ({ ...current, [name]: value }))
     setErrors((current) => ({ ...current, [name]: undefined }))
+    setFormError('')
   }
 
   async function handleSubmit(event) {
@@ -97,7 +98,13 @@ export default function LoginPage() {
           {submitting ? 'Signing in' : 'Sign in'}
         </Button>
         <p className="auth-form__switch">
-          New to Taskify? <Link to="/signup">Create an account</Link>
+          New to Taskify?{' '}
+          <Link
+            to="/signup"
+            state={location.state?.from ? { from: location.state.from } : undefined}
+          >
+            Create an account
+          </Link>
         </p>
       </form>
     </AuthLayout>

@@ -1,6 +1,5 @@
 import { Link } from 'react-router'
 import PageHeader from '../components/PageHeader.jsx'
-import Skeleton from '../components/ui/Skeleton.jsx'
 import StatusMarker from '../components/ui/StatusMarker.jsx'
 import useAuth from '../context/useAuth.js'
 import './DashboardPage.css'
@@ -11,8 +10,6 @@ const statuses = [
   { status: 'Pending', caption: 'Not started yet' },
 ]
 
-const placeholderRows = [1, 2, 3]
-
 function formatToday() {
   const today = new Date()
   const weekday = today.toLocaleDateString('en-GB', { weekday: 'long' })
@@ -20,6 +17,8 @@ function formatToday() {
   return `${weekday}, ${dayAndMonth}`
 }
 
+// Task data arrives with the task API. Until then the dashboard says so instead of
+// showing a loading state that can never finish.
 export default function DashboardPage() {
   const { user } = useAuth()
   const firstName = user?.fullName?.trim().split(/\s+/)[0]
@@ -46,48 +45,31 @@ export default function DashboardPage() {
       />
 
       <div className="container dashboard__body">
-        <section className="dashboard__summary" aria-label="Task summary" aria-busy="true">
-          <p className="visually-hidden">Loading task counts</p>
+        <section className="dashboard__summary" aria-label="Task summary">
           <div className="dashboard__stats">
             {statuses.map(({ status, caption }) => (
               <div key={status} className="dashboard__stat">
                 <StatusMarker status={status} className="dashboard__stat-label" />
-                <Skeleton className="dashboard__stat-value" width="2.5rem" height="3.25rem" />
-                <div className="dashboard__stat-footer">
-                  <span>{caption}</span>
-                  <Skeleton width="2.25rem" height="0.875rem" />
-                </div>
+                <p className="dashboard__stat-value dashboard__stat-value--empty">Not available</p>
+                <p className="dashboard__stat-caption">{caption}</p>
               </div>
             ))}
           </div>
-          <div className="dashboard__summary-footer">
-            <Skeleton height="0.375rem" />
-            <Skeleton width="9rem" height="0.75rem" />
-          </div>
+          <p className="dashboard__summary-footer">
+            Counts appear here once task tracking is connected.
+          </p>
         </section>
 
-        <section className="dashboard__section" aria-labelledby="due-this-week" aria-busy="true">
+        <section className="dashboard__section" aria-labelledby="due-this-week">
           <div className="section-heading">
             <h2 id="due-this-week">Due this week</h2>
             <Link to="/tasks" className="section-heading__link">
               View all tasks
             </Link>
           </div>
-          <ul className="dashboard__due-list">
-            {placeholderRows.map((row) => (
-              <li key={row} className="dashboard__due-item">
-                <div className="dashboard__due-date">
-                  <Skeleton width="2rem" height="1.75rem" />
-                  <Skeleton width="1.75rem" height="0.625rem" />
-                </div>
-                <div className="dashboard__due-text">
-                  <Skeleton width="60%" height="1rem" />
-                  <Skeleton width="40%" height="0.75rem" />
-                </div>
-                <Skeleton width="4rem" height="1.5rem" />
-              </li>
-            ))}
-          </ul>
+          <p className="dashboard__empty">
+            Tasks due in the next seven days will be listed here once task tracking is connected.
+          </p>
         </section>
       </div>
     </div>

@@ -1,6 +1,6 @@
 import { WarningCircleIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { parseApiError } from '../api/errors.js'
 import AuthLayout from '../components/AuthLayout.jsx'
 import Button from '../components/ui/Button.jsx'
@@ -13,6 +13,7 @@ const fields = Object.keys(initialValues)
 
 export default function SignupPage() {
   const navigate = useNavigate()
+  const from = useLocation().state?.from
   const [values, setValues] = useState(initialValues)
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState('')
@@ -22,6 +23,7 @@ export default function SignupPage() {
     const { name, value } = event.target
     setValues((current) => ({ ...current, [name]: value }))
     setErrors((current) => ({ ...current, [name]: undefined }))
+    setFormError('')
   }
 
   async function handleSubmit(event) {
@@ -35,7 +37,9 @@ export default function SignupPage() {
     setSubmitting(true)
     try {
       const response = await register(values)
-      navigate('/login', { state: { registeredEmail: response?.email ?? values.email.trim() } })
+      navigate('/login', {
+        state: { registeredEmail: response?.email ?? values.email.trim(), from },
+      })
     } catch (error) {
       const { message, fieldErrors } = parseApiError(
         error,
@@ -96,7 +100,10 @@ export default function SignupPage() {
           {submitting ? 'Creating account' : 'Create account'}
         </Button>
         <p className="auth-form__switch">
-          Already have an account? <Link to="/login">Sign in</Link>
+          Already have an account?{' '}
+          <Link to="/login" state={from ? { from } : undefined}>
+            Sign in
+          </Link>
         </p>
       </form>
     </AuthLayout>

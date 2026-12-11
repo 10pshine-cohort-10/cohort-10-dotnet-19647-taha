@@ -41,7 +41,7 @@ export default function AuthProvider({ children }) {
     return {
       user,
       isAuthenticated: user !== null,
-      isAdmin: user?.roles.includes('Admin') ?? false,
+      isAdmin: Array.isArray(user?.roles) && user.roles.includes('Admin'),
       login,
       logout,
     }

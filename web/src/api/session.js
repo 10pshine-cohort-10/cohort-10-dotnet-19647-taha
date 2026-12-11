@@ -1,10 +1,44 @@
-import { clearToken, getToken as getStoredToken, setToken } from './tokenStore.js'
-
 const SESSION_KEY = 'session'
+// Older builds stored the token on its own under this key; it is removed when seen.
+const LEGACY_TOKEN_KEY = 'token'
 
-let cachedSession = readStoredSession()
+let cachedSession = loadStoredSession()
 
-function readStoredSession() {
+function isNonEmptyString(value) {
+  return typeof value === 'string' && value.trim().length > 0
+}
+
+function isValidSession(value) {
+  if (value === null || typeof value !== 'object') return false
+  const { token, expiresAt, user } = value
+  return (
+    isNonEmptyString(token) &&
+    isNonEmptyString(expiresAt) &&
+    !Number.isNaN(Date.parse(expiresAt)) &&
+    user !== null &&
+    typeof user === 'object' &&
+    isNonEmptyString(user.id) &&
+    isNonEmptyString(user.email) &&
+    typeof user.fullName === 'string' &&
+    Array.isArray(user.roles) &&
+    user.roles.every((role) => typeof role === 'string')
+  )
+}
+
+function isExpired(expiresAt) {
+  return Date.parse(expiresAt) <= Date.now()
+}
+
+function removeStoredSession() {
+  try {
+    localStorage.removeItem(SESSION_KEY)
+    localStorage.removeItem(LEGACY_TOKEN_KEY)
+  } catch {
+    // storage unavailable; nothing to clear
+  }
+}
+
+function parseStoredSession() {
   try {
     const raw = localStorage.getItem(SESSION_KEY)
     return raw ? JSON.parse(raw) : null
@@ -13,54 +47,60 @@ function readStoredSession() {
   }
 }
 
-function isExpired(expiresAt) {
-  const expiresAtMs = Date.parse(expiresAt)
-  return Number.isNaN(expiresAtMs) || expiresAtMs <= Date.now()
+function loadStoredSession() {
+  const stored = parseStoredSession()
+  if (!isValidSession(stored)) {
+    removeStoredSession()
+    return null
+  }
+  return stored
+}
+
+function toPublicSession(session) {
+  return { user: session.user, expiresAt: session.expiresAt }
 }
 
 export function clearSession() {
   cachedSession = null
-  clearToken()
-  try {
-    localStorage.removeItem(SESSION_KEY)
-  } catch {
-    // storage unavailable; nothing to clear
-  }
+  removeStoredSession()
 }
 
 export function readSession() {
-  if (!cachedSession || !getStoredToken() || isExpired(cachedSession.expiresAt)) {
-    if (cachedSession || getStoredToken()) clearSession()
+  if (!cachedSession) return null
+  if (isExpired(cachedSession.expiresAt)) {
+    clearSession()
     return null
   }
-  return cachedSession
+  return toPublicSession(cachedSession)
 }
 
 export function getToken() {
-  return readSession() ? getStoredToken() : null
+  return readSession() ? cachedSession.token : null
 }
 
 export function saveSession(response) {
-  if (!response?.token || !response.expiresAt) {
-    throw new Error('The login response did not include a token.')
+  const session = {
+    token: response?.token,
+    expiresAt: response?.expiresAt,
+    user: {
+      id: response?.userId,
+      email: response?.email,
+      fullName: response?.fullName ?? '',
+      roles: Array.isArray(response?.roles) ? response.roles : [],
+    },
   }
 
-  const session = {
-    user: {
-      id: response.userId,
-      email: response.email,
-      fullName: response.fullName,
-      roles: Array.isArray(response.roles) ? response.roles : [],
-    },
-    expiresAt: response.expiresAt,
+  if (!isValidSession(session)) {
+    throw new Error('The sign-in response was incomplete. Try again.')
   }
 
   cachedSession = session
-  setToken(response.token)
   try {
+    // Token and profile are written as one record so they can never come from different sign-ins.
     localStorage.setItem(SESSION_KEY, JSON.stringify(session))
+    localStorage.removeItem(LEGACY_TOKEN_KEY)
   } catch {
     // storage unavailable (private mode); session stays in memory
   }
-  return session
+  return toPublicSession(session)
 }
