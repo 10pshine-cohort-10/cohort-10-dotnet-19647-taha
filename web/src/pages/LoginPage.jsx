@@ -9,6 +9,11 @@ import useAuth from '../context/useAuth.js'
 import { login as loginRequest } from '../features/auth/authApi.js'
 import { hasErrors, validateLogin } from '../features/auth/validation.js'
 
+function getRedirectPath(from) {
+  if (!from?.pathname || from.pathname === '/login' || from.pathname === '/signup') return '/'
+  return `${from.pathname}${from.search ?? ''}${from.hash ?? ''}`
+}
+
 export default function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -38,7 +43,7 @@ export default function LoginPage() {
     try {
       const response = await loginRequest(values)
       login(response)
-      navigate('/', { replace: true })
+      navigate(getRedirectPath(location.state?.from), { replace: true })
     } catch (error) {
       const { message, fieldErrors } = parseApiError(
         error,
