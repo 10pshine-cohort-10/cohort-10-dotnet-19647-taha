@@ -125,6 +125,10 @@
 
 .layout__main {
   width: 100%;
+}
+
+/* Pages that have not been redesigned yet render a bare <section>: keep them in the content column */
+.layout__main > section {
   max-width: 72rem;
   margin: 0 auto;
   padding: var(--space-6);
@@ -144,7 +148,7 @@
     display: none;
   }
 
-  .layout__main {
+  .layout__main > section {
     padding-inline: var(--space-4);
   }
 }
