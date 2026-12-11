@@ -24,8 +24,8 @@
   --color-error-tint: #f5e4e0;
 
   /* Semantic aliases */
-  --color-primary: var(--green-700);
-  --color-primary-hover: var(--green-800);
+  --color-primary: var(--green-800);
+  --color-primary-hover: var(--green-900);
   --color-on-primary: var(--color-surface);
   --color-focus: var(--brass-fill);
 

@@ -49,7 +49,10 @@ export default function SignupPage() {
   }
 
   return (
-    <AuthLayout title="Create an account" subtitle="Sign up to start managing your tasks.">
+    <AuthLayout
+      title="Create your account"
+      subtitle="Sign up to start assigning and tracking tasks."
+    >
       <form className="auth-form" onSubmit={handleSubmit} noValidate>
         {formError && (
           <p className="auth-form__error" role="alert">
@@ -71,6 +74,7 @@ export default function SignupPage() {
           name="email"
           type="email"
           autoComplete="email"
+          placeholder="you@company.com"
           value={values.email}
           onChange={handleChange}
           error={errors.email}
@@ -81,6 +85,7 @@ export default function SignupPage() {
           name="password"
           type="password"
           autoComplete="new-password"
+          revealable
           value={values.password}
           onChange={handleChange}
           error={errors.password}
@@ -91,7 +96,7 @@ export default function SignupPage() {
           {submitting ? 'Creating account' : 'Create account'}
         </Button>
         <p className="auth-form__switch">
-          Already have an account? <Link to="/login">Log in</Link>
+          Already have an account? <Link to="/login">Sign in</Link>
         </p>
       </form>
     </AuthLayout>

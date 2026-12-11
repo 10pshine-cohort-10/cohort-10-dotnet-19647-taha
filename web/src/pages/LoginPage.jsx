@@ -48,7 +48,7 @@ export default function LoginPage() {
       const { message, fieldErrors } = parseApiError(
         error,
         ['email', 'password'],
-        'Could not log you in. Try again.',
+        'Could not sign you in. Try again.',
       )
       setErrors(fieldErrors)
       setFormError(message)
@@ -57,11 +57,11 @@ export default function LoginPage() {
   }
 
   return (
-    <AuthLayout title="Log in" subtitle="Welcome back. Enter your details to continue.">
+    <AuthLayout title="Welcome back" subtitle="Sign in to see your tasks and your dashboard.">
       <form className="auth-form" onSubmit={handleSubmit} noValidate>
         {registeredEmail && !formError && (
           <p className="auth-form__notice" role="status">
-            Your account has been created. Log in to continue.
+            Your account has been created. Sign in to continue.
           </p>
         )}
         {formError && (
@@ -75,6 +75,7 @@ export default function LoginPage() {
           name="email"
           type="email"
           autoComplete="email"
+          placeholder="you@company.com"
           value={values.email}
           onChange={handleChange}
           error={errors.email}
@@ -85,6 +86,7 @@ export default function LoginPage() {
           name="password"
           type="password"
           autoComplete="current-password"
+          revealable
           value={values.password}
           onChange={handleChange}
           error={errors.password}
@@ -92,10 +94,10 @@ export default function LoginPage() {
           required
         />
         <Button type="submit" loading={submitting}>
-          {submitting ? 'Logging in' : 'Log in'}
+          {submitting ? 'Signing in' : 'Sign in'}
         </Button>
         <p className="auth-form__switch">
-          New here? <Link to="/signup">Create an account</Link>
+          New to Taskify? <Link to="/signup">Create an account</Link>
         </p>
       </form>
     </AuthLayout>
