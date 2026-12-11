@@ -118,29 +118,31 @@
 .badge {
   display: inline-flex;
   align-items: center;
-  padding: 0.125rem var(--space-2);
+  padding: 0.1875rem var(--space-2);
   border: 1px solid transparent;
   border-radius: var(--radius-control);
-  font-size: var(--text-xs);
+  font-size: 0.6875rem;
   font-weight: var(--weight-semibold);
-  line-height: var(--leading-normal);
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 
 .badge--neutral {
   color: var(--color-muted);
-  background: var(--color-bg);
+  background: transparent;
   border-color: var(--color-border);
 }
 
 .badge--brass {
   color: var(--brass-text);
   background: var(--brass-tint);
-  border-color: var(--brass-fill);
+  border-color: var(--brass-tint);
 }
 
 .badge--green {
-  color: var(--green-700);
+  color: var(--green-800);
   background: var(--green-100);
   border-color: var(--green-200);
 }
@@ -148,7 +150,38 @@
 .badge--error {
   color: var(--color-error);
   background: var(--color-error-tint);
-  border-color: var(--color-error);
+  border-color: var(--color-error-tint);
+}
+
+/* Status marker */
+.status-marker {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+.status-marker::before {
+  content: '';
+  flex-shrink: 0;
+  width: 0.5rem;
+  height: 0.5rem;
+  background: var(--status-color);
+  transform: rotate(45deg);
+}
+
+.status-marker--pending {
+  --status-color: var(--green-200);
+}
+
+.status-marker--in-progress {
+  --status-color: var(--green-600);
+}
+
+.status-marker--completed {
+  --status-color: var(--green-900);
 }
 
 /* Skeleton */
