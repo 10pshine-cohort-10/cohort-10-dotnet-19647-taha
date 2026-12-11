@@ -1,5 +1,12 @@
-import { ListChecksIcon, PlusIcon, SquaresFourIcon, UserIcon } from '@phosphor-icons/react'
-import { NavLink, Outlet } from 'react-router'
+import {
+  ListChecksIcon,
+  PlusIcon,
+  SignOutIcon,
+  SquaresFourIcon,
+  UserIcon,
+} from '@phosphor-icons/react'
+import { NavLink, Outlet, useNavigate } from 'react-router'
+import useAuth from '../context/useAuth.js'
 import Footer from './Footer.jsx'
 import './Layout.css'
 
@@ -11,6 +18,14 @@ const links = [
 ]
 
 export default function Layout() {
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
+
+  function handleLogout() {
+    logout()
+    navigate('/login', { replace: true })
+  }
+
   return (
     <div className="page-frame">
       <header className="navbar">
@@ -26,6 +41,15 @@ export default function Layout() {
               </NavLink>
             ))}
           </nav>
+          {user && (
+            <div className="navbar__user">
+              <span className="navbar__user-name">{user.fullName}</span>
+              <button type="button" className="navbar__logout" onClick={handleLogout}>
+                <SignOutIcon size={18} aria-hidden="true" />
+                Log out
+              </button>
+            </div>
+          )}
         </div>
       </header>
       <main className="layout__main">

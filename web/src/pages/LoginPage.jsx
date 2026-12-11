@@ -2,16 +2,17 @@ import { WarningCircleIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { parseApiError } from '../api/errors.js'
-import { setToken } from '../api/tokenStore.js'
 import AuthLayout from '../components/AuthLayout.jsx'
 import Button from '../components/ui/Button.jsx'
 import Input from '../components/ui/Input.jsx'
-import { login } from '../features/auth/authApi.js'
+import useAuth from '../context/useAuth.js'
+import { login as loginRequest } from '../features/auth/authApi.js'
 import { hasErrors, validateLogin } from '../features/auth/validation.js'
 
 export default function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
+  const { login } = useAuth()
   const registeredEmail = location.state?.registeredEmail ?? ''
 
   const [values, setValues] = useState({ email: registeredEmail, password: '' })
@@ -35,8 +36,8 @@ export default function LoginPage() {
 
     setSubmitting(true)
     try {
-      const response = await login(values)
-      setToken(response.token)
+      const response = await loginRequest(values)
+      login(response)
       navigate('/', { replace: true })
     } catch (error) {
       const { message, fieldErrors } = parseApiError(

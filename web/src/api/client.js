@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { clearToken, getToken } from './tokenStore.js'
+import { clearSession, getToken } from './session.js'
 
 const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL,
@@ -19,7 +19,7 @@ apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      clearToken()
+      clearSession()
       if (window.location.pathname !== '/login') {
         window.location.assign('/login')
       }

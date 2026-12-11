@@ -54,6 +54,37 @@
   background: var(--green-700);
 }
 
+.navbar__user {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-left: auto;
+}
+
+.navbar__user-name {
+  font-size: var(--text-sm);
+  color: var(--green-200);
+}
+
+.navbar__logout {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--green-600);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-surface);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.navbar__logout:hover {
+  border-color: var(--brass-fill);
+}
+
 .layout__main {
   width: 100%;
   max-width: 72rem;
