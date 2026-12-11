@@ -1,23 +1,22 @@
 .navbar {
   background: var(--green-900);
-  border-bottom: 2px solid var(--brass-fill);
   color: var(--color-surface);
 }
 
 .navbar__inner {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-4) var(--space-6);
+  align-items: stretch;
+  gap: 0 var(--space-7);
   max-width: 72rem;
+  min-height: 4rem;
   margin: 0 auto;
-  padding: var(--space-3) var(--space-6);
+  padding: 0 var(--space-6);
 }
 
 .navbar__brand {
-  font-family: var(--font-heading);
-  font-size: var(--text-xl);
-  font-weight: var(--weight-semibold);
+  display: inline-flex;
+  align-items: center;
   color: var(--color-surface);
   text-decoration: none;
 }
@@ -29,60 +28,99 @@
 .navbar__nav {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1);
+  gap: var(--space-6);
 }
 
 .navbar__link {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-control);
+  border-bottom: 2px solid transparent;
   color: var(--green-200);
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
   font-weight: var(--weight-medium);
+  letter-spacing: 0.14em;
   text-decoration: none;
+  text-transform: uppercase;
 }
 
 .navbar__link:hover {
   color: var(--color-surface);
-  background: var(--green-800);
 }
 
 .navbar__link.active {
   color: var(--color-surface);
-  background: var(--green-700);
+  border-bottom-color: var(--brass-fill);
 }
 
 .navbar__user {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-4);
   margin-left: auto;
 }
 
-.navbar__user-name {
+.navbar__account {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-surface);
+  text-decoration: none;
+}
+
+.navbar__account:hover {
+  color: var(--color-surface);
+}
+
+.navbar__avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--brass-fill);
+  border-radius: 50%;
+  font-family: var(--font-heading);
+  font-size: var(--text-lg);
+  color: var(--color-surface);
+}
+
+.navbar__account.active .navbar__avatar {
+  background: var(--brass-fill);
+  color: var(--green-900);
+}
+
+.navbar__account-text {
+  display: flex;
+  flex-direction: column;
+  line-height: var(--leading-tight);
+}
+
+.navbar__account-name {
   font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.navbar__account-role {
+  font-size: var(--text-xs);
   color: var(--green-200);
 }
 
 .navbar__logout {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--green-600);
-  border-radius: var(--radius-control);
+  padding: var(--space-1) 0;
+  border: none;
   background: transparent;
-  color: var(--color-surface);
+  color: var(--green-200);
   font-family: var(--font-body);
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
   font-weight: var(--weight-medium);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
   cursor: pointer;
 }
 
 .navbar__logout:hover {
-  border-color: var(--brass-fill);
+  color: var(--color-surface);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .layout__main {
@@ -92,8 +130,20 @@
   padding: var(--space-6);
 }
 
-@media (max-width: 640px) {
-  .navbar__inner,
+@media (max-width: 760px) {
+  .navbar__inner {
+    gap: var(--space-3) var(--space-5);
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .navbar__link {
+    min-height: 2.5rem;
+  }
+
+  .navbar__account-text {
+    display: none;
+  }
+
   .layout__main {
     padding-inline: var(--space-4);
   }
