@@ -1,5 +1,7 @@
+import { WarningCircleIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { parseApiError } from '../api/errors.js'
 import AuthLayout from '../components/AuthLayout.jsx'
 import Button from '../components/ui/Button.jsx'
 import Input from '../components/ui/Input.jsx'
@@ -7,6 +9,7 @@ import { register } from '../features/auth/authApi.js'
 import { hasErrors, PASSWORD_HINT, validateSignup } from '../features/auth/validation.js'
 
 const initialValues = { fullName: '', email: '', password: '' }
+const fields = Object.keys(initialValues)
 
 export default function SignupPage() {
   const navigate = useNavigate()
@@ -34,7 +37,13 @@ export default function SignupPage() {
       const response = await register(values)
       navigate('/login', { state: { registeredEmail: response?.email ?? values.email.trim() } })
     } catch (error) {
-      setFormError(error.message || 'Could not create your account. Try again.')
+      const { message, fieldErrors } = parseApiError(
+        error,
+        fields,
+        'Could not create your account. Try again.',
+      )
+      setErrors(fieldErrors)
+      setFormError(message)
       setSubmitting(false)
     }
   }
@@ -44,6 +53,7 @@ export default function SignupPage() {
       <form className="auth-form" onSubmit={handleSubmit} noValidate>
         {formError && (
           <p className="auth-form__error" role="alert">
+            <WarningCircleIcon size={18} aria-hidden="true" />
             {formError}
           </p>
         )}

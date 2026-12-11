@@ -1,5 +1,7 @@
+import { WarningCircleIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
+import { parseApiError } from '../api/errors.js'
 import { setToken } from '../api/tokenStore.js'
 import AuthLayout from '../components/AuthLayout.jsx'
 import Button from '../components/ui/Button.jsx'
@@ -37,7 +39,13 @@ export default function LoginPage() {
       setToken(response.token)
       navigate('/', { replace: true })
     } catch (error) {
-      setFormError(error.message || 'Could not log you in. Try again.')
+      const { message, fieldErrors } = parseApiError(
+        error,
+        ['email', 'password'],
+        'Could not log you in. Try again.',
+      )
+      setErrors(fieldErrors)
+      setFormError(message)
       setSubmitting(false)
     }
   }
@@ -52,6 +60,7 @@ export default function LoginPage() {
         )}
         {formError && (
           <p className="auth-form__error" role="alert">
+            <WarningCircleIcon size={18} aria-hidden="true" />
             {formError}
           </p>
         )}
