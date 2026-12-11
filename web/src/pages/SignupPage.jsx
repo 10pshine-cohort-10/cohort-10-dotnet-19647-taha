@@ -1,11 +1,89 @@
-import { Link } from 'react-router'
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router'
+import AuthLayout from '../components/AuthLayout.jsx'
+import Button from '../components/ui/Button.jsx'
+import Input from '../components/ui/Input.jsx'
+import { register } from '../features/auth/authApi.js'
+import { hasErrors, PASSWORD_HINT, validateSignup } from '../features/auth/validation.js'
+
+const initialValues = { fullName: '', email: '', password: '' }
 
 export default function SignupPage() {
+  const navigate = useNavigate()
+  const [values, setValues] = useState(initialValues)
+  const [errors, setErrors] = useState({})
+  const [formError, setFormError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+
+  function handleChange(event) {
+    const { name, value } = event.target
+    setValues((current) => ({ ...current, [name]: value }))
+    setErrors((current) => ({ ...current, [name]: undefined }))
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+    setFormError('')
+
+    const validationErrors = validateSignup(values)
+    setErrors(validationErrors)
+    if (hasErrors(validationErrors)) return
+
+    setSubmitting(true)
+    try {
+      const response = await register(values)
+      navigate('/login', { state: { registeredEmail: response?.email ?? values.email.trim() } })
+    } catch (error) {
+      setFormError(error.message || 'Could not create your account. Try again.')
+      setSubmitting(false)
+    }
+  }
+
   return (
-    <section className="auth">
-      <h1>Sign up</h1>
-      <p>Signup form goes here.</p>
-      <Link to="/login">Already have an account? Log in</Link>
-    </section>
+    <AuthLayout title="Create an account" subtitle="Sign up to start managing your tasks.">
+      <form className="auth-form" onSubmit={handleSubmit} noValidate>
+        {formError && (
+          <p className="auth-form__error" role="alert">
+            {formError}
+          </p>
+        )}
+        <Input
+          label="Full name"
+          name="fullName"
+          autoComplete="name"
+          value={values.fullName}
+          onChange={handleChange}
+          error={errors.fullName}
+          required
+        />
+        <Input
+          label="Email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          value={values.email}
+          onChange={handleChange}
+          error={errors.email}
+          required
+        />
+        <Input
+          label="Password"
+          name="password"
+          type="password"
+          autoComplete="new-password"
+          value={values.password}
+          onChange={handleChange}
+          error={errors.password}
+          hint={PASSWORD_HINT}
+          required
+        />
+        <Button type="submit" loading={submitting}>
+          {submitting ? 'Creating account' : 'Create account'}
+        </Button>
+        <p className="auth-form__switch">
+          Already have an account? <Link to="/login">Log in</Link>
+        </p>
+      </form>
+    </AuthLayout>
   )
 }

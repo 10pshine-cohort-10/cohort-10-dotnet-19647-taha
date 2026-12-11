@@ -1,0 +1,106 @@
+.auth-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+}
+
+.auth-layout__aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-8) var(--space-7);
+  background: var(--green-900);
+  border-right: 2px solid var(--brass-fill);
+  color: var(--green-200);
+}
+
+.auth-layout__brand {
+  font-family: var(--font-heading);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-semibold);
+  color: var(--color-surface);
+}
+
+.auth-layout__lead {
+  max-width: 26rem;
+  font-size: var(--text-lg);
+  color: var(--color-surface);
+}
+
+.auth-layout__statuses {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-5) 0 0;
+  border-top: 1px solid var(--green-700);
+  list-style: none;
+}
+
+.auth-layout__status {
+  display: grid;
+  grid-template-columns: 6.5rem 1fr;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.auth-layout__content {
+  display: grid;
+  place-items: center;
+  padding: var(--space-8) var(--space-6);
+}
+
+.auth-layout__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 26rem;
+  padding: var(--space-6);
+}
+
+.auth-layout__title {
+  font-size: var(--text-2xl);
+}
+
+.auth-layout__subtitle {
+  margin-top: calc(var(--space-2) * -1);
+  color: var(--color-muted);
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.auth-form__error {
+  padding: var(--space-3);
+  border: 1px solid var(--color-error);
+  border-radius: var(--radius-control);
+  background: var(--color-error-tint);
+  color: var(--color-error);
+  font-size: var(--text-sm);
+}
+
+.auth-form__switch {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  text-align: center;
+}
+
+@media (max-width: 860px) {
+  .auth-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .auth-layout__aside {
+    padding: var(--space-6) var(--space-4);
+    border-right: none;
+    border-bottom: 2px solid var(--brass-fill);
+  }
+
+  .auth-layout__content {
+    padding: var(--space-6) var(--space-4);
+  }
+}
