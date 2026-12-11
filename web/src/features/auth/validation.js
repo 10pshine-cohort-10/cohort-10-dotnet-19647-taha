@@ -33,6 +33,14 @@ function validateNewPassword(value) {
   return undefined
 }
 
+export function validateLogin({ email, password }) {
+  const errors = {
+    email: validateEmail(email),
+    password: password ? undefined : 'Enter your password.',
+  }
+  return Object.fromEntries(Object.entries(errors).filter(([, message]) => message))
+}
+
 export function validateSignup({ fullName, email, password }) {
   const errors = {
     fullName: validateFullName(fullName),

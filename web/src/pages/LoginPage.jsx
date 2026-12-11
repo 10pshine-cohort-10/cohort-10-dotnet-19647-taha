@@ -1,11 +1,88 @@
-import { Link } from 'react-router'
+import { useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
+import { setToken } from '../api/tokenStore.js'
+import AuthLayout from '../components/AuthLayout.jsx'
+import Button from '../components/ui/Button.jsx'
+import Input from '../components/ui/Input.jsx'
+import { login } from '../features/auth/authApi.js'
+import { hasErrors, validateLogin } from '../features/auth/validation.js'
 
 export default function LoginPage() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const registeredEmail = location.state?.registeredEmail ?? ''
+
+  const [values, setValues] = useState({ email: registeredEmail, password: '' })
+  const [errors, setErrors] = useState({})
+  const [formError, setFormError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+
+  function handleChange(event) {
+    const { name, value } = event.target
+    setValues((current) => ({ ...current, [name]: value }))
+    setErrors((current) => ({ ...current, [name]: undefined }))
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+    setFormError('')
+
+    const validationErrors = validateLogin(values)
+    setErrors(validationErrors)
+    if (hasErrors(validationErrors)) return
+
+    setSubmitting(true)
+    try {
+      const response = await login(values)
+      setToken(response.token)
+      navigate('/', { replace: true })
+    } catch (error) {
+      setFormError(error.message || 'Could not log you in. Try again.')
+      setSubmitting(false)
+    }
+  }
+
   return (
-    <section className="auth">
-      <h1>Log in</h1>
-      <p>Login form goes here.</p>
-      <Link to="/signup">Create an account</Link>
-    </section>
+    <AuthLayout title="Log in" subtitle="Welcome back. Enter your details to continue.">
+      <form className="auth-form" onSubmit={handleSubmit} noValidate>
+        {registeredEmail && !formError && (
+          <p className="auth-form__notice" role="status">
+            Your account has been created. Log in to continue.
+          </p>
+        )}
+        {formError && (
+          <p className="auth-form__error" role="alert">
+            {formError}
+          </p>
+        )}
+        <Input
+          label="Email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          value={values.email}
+          onChange={handleChange}
+          error={errors.email}
+          required
+        />
+        <Input
+          label="Password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          value={values.password}
+          onChange={handleChange}
+          error={errors.password}
+          autoFocus={Boolean(registeredEmail)}
+          required
+        />
+        <Button type="submit" loading={submitting}>
+          {submitting ? 'Logging in' : 'Log in'}
+        </Button>
+        <p className="auth-form__switch">
+          New here? <Link to="/signup">Create an account</Link>
+        </p>
+      </form>
+    </AuthLayout>
   )
 }
