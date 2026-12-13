@@ -1,14 +1,19 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import PageHeader from '../components/PageHeader.jsx'
-import StatusMarker from '../components/ui/StatusMarker.jsx'
+import Button from '../components/ui/Button.jsx'
+import { parseApiError } from '../api/errors.js'
 import useAuth from '../context/useAuth.js'
+import { getTaskStats } from '../features/dashboard/dashboardApi.js'
 import './DashboardPage.css'
 
 const statuses = [
-  { status: 'Completed', caption: 'Finished and closed' },
-  { status: 'InProgress', caption: 'Being worked on' },
-  { status: 'Pending', caption: 'Not started yet' },
+  { key: 'completed', label: 'Completed', caption: 'Finished and closed' },
+  { key: 'inProgress', label: 'In progress', caption: 'Being worked on' },
+  { key: 'pending', label: 'Pending', caption: 'Not started yet' },
 ]
+
+const LOAD_ERROR = 'Could not load task counts. Try again.'
 
 function formatToday() {
   const today = new Date()
@@ -17,11 +22,34 @@ function formatToday() {
   return `${weekday}, ${dayAndMonth}`
 }
 
-// Task data arrives with the task API. Until then the dashboard says so instead of
-// showing a loading state that can never finish.
+function formatTotal(total) {
+  return total === 1 ? '1 task in total.' : `${total} tasks in total.`
+}
+
 export default function DashboardPage() {
-  const { user } = useAuth()
+  const { user, isAdmin } = useAuth()
   const firstName = user?.fullName?.trim().split(/\s+/)[0]
+  const [state, setState] = useState({ status: 'loading' })
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    getTaskStats({ signal: controller.signal })
+      .then((stats) => setState({ status: 'ready', stats }))
+      .catch((error) => {
+        // Leaving the page aborts the request; that is not an error to show.
+        if (controller.signal.aborted) return
+        setState({ status: 'error', message: parseApiError(error, [], LOAD_ERROR).message })
+      })
+
+    return () => controller.abort()
+  }, [attempt])
+
+  function retry() {
+    setState({ status: 'loading' })
+    setAttempt((current) => current + 1)
+  }
 
   return (
     <div className="dashboard">
@@ -36,7 +64,7 @@ export default function DashboardPage() {
             'Welcome back'
           )
         }
-        description="See how many tasks are pending, in progress and completed, and what is due next."
+        description="See how many tasks are pending, in progress and completed."
         actions={
           <Link to="/tasks/new" className="btn btn--primary">
             New task
@@ -45,31 +73,54 @@ export default function DashboardPage() {
       />
 
       <div className="container dashboard__body">
-        <section className="dashboard__summary" aria-label="Task summary">
-          <div className="dashboard__stats">
-            {statuses.map(({ status, caption }) => (
-              <div key={status} className="dashboard__stat">
-                <StatusMarker status={status} className="dashboard__stat-label" />
-                <p className="dashboard__stat-value dashboard__stat-value--empty">Not available</p>
-                <p className="dashboard__stat-caption">{caption}</p>
-              </div>
-            ))}
+        <section
+          className="dashboard__summary"
+          aria-labelledby="task-summary"
+          aria-busy={state.status === 'loading'}
+        >
+          <div className="dashboard__summary-header">
+            <h2 id="task-summary" className="dashboard__summary-title">
+              Tasks by status
+            </h2>
+            <p className="dashboard__summary-subtitle">
+              {isAdmin ? 'Tasks across all users' : 'Tasks you created or that are assigned to you'}
+            </p>
           </div>
-          <p className="dashboard__summary-footer">
-            Counts appear here once task tracking is connected.
-          </p>
-        </section>
 
-        <section className="dashboard__section" aria-labelledby="due-this-week">
-          <div className="section-heading">
-            <h2 id="due-this-week">Due this week</h2>
-            <Link to="/tasks" className="section-heading__link">
-              View all tasks
-            </Link>
-          </div>
-          <p className="dashboard__empty">
-            Tasks due in the next seven days will be listed here once task tracking is connected.
-          </p>
+          {state.status === 'error' ? (
+            <div className="dashboard__error" role="alert">
+              <p>{state.message}</p>
+              <Button variant="secondary" onClick={retry}>
+                Try again
+              </Button>
+            </div>
+          ) : (
+            <>
+              <div className="dashboard__stats">
+                {statuses.map(({ key, label, caption }) => (
+                  <div key={key} className="dashboard__stat">
+                    <p className="dashboard__stat-label">
+                      <span
+                        className={`dashboard__swatch dashboard__swatch--${key}`}
+                        aria-hidden="true"
+                      />
+                      {label}
+                    </p>
+                    <p className="dashboard__stat-value">
+                      {state.status === 'ready' ? state.stats[key] : null}
+                    </p>
+                    <p className="dashboard__stat-caption">{caption}</p>
+                  </div>
+                ))}
+              </div>
+              <p className="dashboard__summary-footer">
+                {state.status === 'ready' && formatTotal(state.stats.total)}{' '}
+                <Link to="/tasks" className="dashboard__summary-link">
+                  View all tasks
+                </Link>
+              </p>
+            </>
+          )}
         </section>
       </div>
     </div>
