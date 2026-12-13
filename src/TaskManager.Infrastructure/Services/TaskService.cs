@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using TaskManager.Application.Common;
 using TaskManager.Application.Tasks;
 using TaskManager.Domain.Entities;
+using TaskManager.Domain.Enums;
 using TaskManager.Domain.Exceptions;
 using TaskManager.Infrastructure.Persistence;
 
@@ -77,6 +78,8 @@ public sealed class TaskService : ITaskService
         _context.TaskItems.Add(task);
         await _context.SaveChangesAsync(cancellationToken);
 
+        _logger.LogInformation("Task {TaskId} created by {UserId} and assigned to {AssigneeId}",
+            task.Id, _currentUser.UserId, task.AssignedToId);
         return await GetByIdAsync(task.Id, cancellationToken);
     }
 
@@ -96,11 +99,21 @@ public sealed class TaskService : ITaskService
             await EnsureAssigneeExistsAsync(assigneeId, cancellationToken);
         }
 
+        var previousAssigneeId = task.AssignedToId;
+        var previousStatus = task.Status;
         _mapper.Map(request, task);
         task.CategoryId = categoryId;
         task.AssignedToId = assigneeId;
         await _context.SaveChangesAsync(cancellationToken);
 
+        _logger.LogInformation("Task {TaskId} updated by {UserId}", task.Id, _currentUser.UserId);
+        if (previousAssigneeId != task.AssignedToId)
+        {
+            _logger.LogInformation("Task {TaskId} reassigned from {PreviousAssigneeId} to {AssigneeId} by {UserId}",
+                task.Id, previousAssigneeId, task.AssignedToId, _currentUser.UserId);
+        }
+
+        LogStatusChange(task, previousStatus);
         return await GetByIdAsync(task.Id, cancellationToken);
     }
 
@@ -117,9 +130,11 @@ public sealed class TaskService : ITaskService
         }
 
         var task = await FindTaskAsync(id, cancellationToken);
+        var previousStatus = task.Status;
         task.Status = status;
         await _context.SaveChangesAsync(cancellationToken);
 
+        LogStatusChange(task, previousStatus);
         return await GetByIdAsync(task.Id, cancellationToken);
     }
 
@@ -130,11 +145,15 @@ public sealed class TaskService : ITaskService
         // Assignees can see and update a task, but only its creator or an admin can delete it.
         if (!_currentUser.IsAdmin && task.CreatedById != _currentUser.UserId)
         {
+            _logger.LogWarning("User {UserId} tried to delete task {TaskId} created by {CreatorId}",
+                _currentUser.UserId, task.Id, task.CreatedById);
             throw new ForbiddenException("Only the task's creator or an admin can delete it.");
         }
 
         _context.TaskItems.Remove(task);
         await _context.SaveChangesAsync(cancellationToken);
+
+        _logger.LogInformation("Task {TaskId} deleted by {UserId}", task.Id, _currentUser.UserId);
     }
 
     private static IQueryable<TaskItem> ApplyFilters(IQueryable<TaskItem> tasks, TaskQuery query)
@@ -175,7 +194,18 @@ public sealed class TaskService : ITaskService
             return;
         }
 
+        _logger.LogWarning("User {UserId} tried to assign a task to {AssigneeId} without admin rights",
+            _currentUser.UserId, assigneeId);
         throw new ForbiddenException("Only admins can assign tasks to other users.");
+    }
+
+    private void LogStatusChange(TaskItem task, TaskItemStatus previousStatus)
+    {
+        if (previousStatus != task.Status)
+        {
+            _logger.LogInformation("Task {TaskId} status changed from {PreviousStatus} to {Status} by {UserId}",
+                task.Id, previousStatus, task.Status, _currentUser.UserId);
+        }
     }
 
     private async Task EnsureCategoryExistsAsync(Guid? categoryId, CancellationToken cancellationToken)
