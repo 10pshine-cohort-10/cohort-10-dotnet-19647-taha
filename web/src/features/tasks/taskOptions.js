@@ -30,8 +30,10 @@ const dateFormat = new Intl.DateTimeFormat(undefined, {
   year: 'numeric',
 })
 
+// Accepts the API's "2026-12-02T00:00:00" and a date input's "2026-12-02", both as local dates.
 export function formatDate(value) {
-  return value ? dateFormat.format(new Date(value)) : null
+  if (!value) return null
+  return dateFormat.format(new Date(value.length === 10 ? `${value}T00:00:00` : value))
 }
 
 export function isOverdue(task) {
@@ -39,4 +41,14 @@ export function isOverdue(task) {
   const today = new Date()
   today.setHours(0, 0, 0, 0)
   return new Date(task.dueDate) < today
+}
+
+export const emptyTask = {
+  title: '',
+  description: '',
+  status: 'Pending',
+  priority: 'Medium',
+  categoryId: '',
+  assignedToId: '',
+  dueDate: '',
 }

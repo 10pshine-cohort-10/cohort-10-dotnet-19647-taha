@@ -19,3 +19,9 @@ export async function getCategories({ signal } = {}) {
   const { data } = await apiClient.get('/categories', { signal })
   return data
 }
+
+// Only admins can list users (GET /api/users), so only they get assignee choices.
+export async function getAssignees({ signal } = {}) {
+  const { data } = await apiClient.get('/users', { signal })
+  return data.map(({ id, fullName }) => ({ id, fullName }))
+}
