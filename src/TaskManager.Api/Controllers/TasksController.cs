@@ -68,4 +68,14 @@ public sealed class TasksController : ControllerBase
         var task = await _taskService.UpdateStatusAsync(id, request, cancellationToken);
         return Ok(task);
     }
+
+    [HttpDelete("{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
+    {
+        await _taskService.DeleteAsync(id, cancellationToken);
+        return NoContent();
+    }
 }

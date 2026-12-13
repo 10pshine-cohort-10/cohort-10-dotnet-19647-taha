@@ -123,6 +123,20 @@ public sealed class TaskService : ITaskService
         return await GetByIdAsync(task.Id, cancellationToken);
     }
 
+    public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var task = await FindTaskAsync(id, cancellationToken);
+
+        // Assignees can see and update a task, but only its creator or an admin can delete it.
+        if (!_currentUser.IsAdmin && task.CreatedById != _currentUser.UserId)
+        {
+            throw new ForbiddenException("Only the task's creator or an admin can delete it.");
+        }
+
+        _context.TaskItems.Remove(task);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
     private static Guid? NormalizeId(Guid? id) => id == Guid.Empty ? null : id;
 
     private void EnsureCanAssign(Guid? assigneeId, Guid? currentAssigneeId)

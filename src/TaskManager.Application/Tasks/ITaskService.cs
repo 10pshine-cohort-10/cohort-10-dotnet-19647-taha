@@ -13,4 +13,6 @@ public interface ITaskService
     Task<TaskDto> UpdateAsync(Guid id, SaveTaskRequest request, CancellationToken cancellationToken = default);
 
     Task<TaskDto> UpdateStatusAsync(Guid id, UpdateTaskStatusRequest request, CancellationToken cancellationToken = default);
+
+    Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);
 }
