@@ -29,7 +29,7 @@ public sealed class TaskService : ITaskService
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        var tasks = _context.TaskItems.AsNoTracking().VisibleTo(_currentUser);
+        var tasks = ApplyFilters(_context.TaskItems.AsNoTracking().VisibleTo(_currentUser), query);
         var totalCount = await tasks.CountAsync(cancellationToken);
 
         // Due date first with undated tasks last, then newest; Id keeps paging stable.
@@ -135,6 +135,35 @@ public sealed class TaskService : ITaskService
 
         _context.TaskItems.Remove(task);
         await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    private static IQueryable<TaskItem> ApplyFilters(IQueryable<TaskItem> tasks, TaskQuery query)
+    {
+        if (query.Status is { } status)
+        {
+            tasks = tasks.Where(task => task.Status == status);
+        }
+
+        if (query.Priority is { } priority)
+        {
+            tasks = tasks.Where(task => task.Priority == priority);
+        }
+
+        if (query.CategoryId is { } categoryId)
+        {
+            tasks = tasks.Where(task => task.CategoryId == categoryId);
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            // Upper-cased so InMemory tests match SQL Server's case-insensitive collation.
+            var term = query.Search.Trim().ToUpperInvariant();
+            tasks = tasks.Where(task =>
+                task.Title.ToUpper().Contains(term)
+                || (task.Description != null && task.Description.ToUpper().Contains(term)));
+        }
+
+        return tasks;
     }
 
     private static Guid? NormalizeId(Guid? id) => id == Guid.Empty ? null : id;
