@@ -1,17 +1,20 @@
 import { WarningCircleIcon } from '@phosphor-icons/react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { parseApiError } from '../api/errors.js'
 import Button from '../components/ui/Button.jsx'
 import Skeleton from '../components/ui/Skeleton.jsx'
 import useAuth from '../context/useAuth.js'
 import StatusBadge from '../features/tasks/StatusBadge.jsx'
-import { getTasks } from '../features/tasks/tasksApi.js'
+import TaskFilters from '../features/tasks/TaskFilters.jsx'
+import { getCategories, getTasks } from '../features/tasks/tasksApi.js'
 import {
   assigneeLabel,
   formatDate,
   isOverdue,
+  PRIORITIES,
   priorityLabel,
+  TASK_STATUSES,
 } from '../features/tasks/taskOptions.js'
 import './TaskListPage.css'
 
@@ -19,9 +22,25 @@ const PAGE_SIZE = 20
 const SKELETON_ROWS = 6
 const skeletonWidths = ['70%', '5rem', '6rem', '3.5rem', '5.5rem', '4.5rem']
 
+const FILTER_NAMES = ['status', 'priority', 'categoryId', 'search']
+
+function pick(value, options) {
+  return options.some((option) => option.value === value) ? value : ''
+}
+
+// Filters live in the URL, so they survive a visit to a task and the back button.
+function readFilters(searchParams) {
+  return {
+    status: pick(searchParams.get('status'), TASK_STATUSES),
+    priority: pick(searchParams.get('priority'), PRIORITIES),
+    categoryId: searchParams.get('categoryId') ?? '',
+    search: searchParams.get('search') ?? '',
+  }
+}
+
 function readQuery(searchParams) {
   const page = Number(searchParams.get('page'))
-  return { page: page > 0 ? page : 1, pageSize: PAGE_SIZE }
+  return { ...readFilters(searchParams), page: page > 0 ? page : 1, pageSize: PAGE_SIZE }
 }
 
 export default function TaskListPage() {
@@ -29,10 +48,23 @@ export default function TaskListPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState({ key: null, data: null, error: null })
+  const [categories, setCategories] = useState([])
 
   const queryString = searchParams.toString()
   const requestKey = `${queryString}#${attempt}`
   const query = readQuery(searchParams)
+  const filters = readFilters(searchParams)
+  const hasFilters = Object.values(filters).some(Boolean)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    getCategories({ signal: controller.signal })
+      .then(setCategories)
+      .catch(() => {
+        // The category filter just stays empty if categories can't load.
+      })
+    return () => controller.abort()
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -52,6 +84,31 @@ export default function TaskListPage() {
   const tasks = loading ? [] : (result.data?.items ?? [])
   const totalCount = loading ? 0 : (result.data?.totalCount ?? 0)
   const totalPages = Math.max(Math.ceil(totalCount / PAGE_SIZE), 1)
+
+  const updateFilter = useCallback(
+    (name, value) => {
+      setSearchParams((current) => {
+        const next = new URLSearchParams(current)
+        if (value) {
+          next.set(name, value)
+        } else {
+          next.delete(name)
+        }
+        next.delete('page')
+        return next
+      })
+    },
+    [setSearchParams],
+  )
+
+  function clearFilters() {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current)
+      FILTER_NAMES.forEach((name) => next.delete(name))
+      next.delete('page')
+      return next
+    })
+  }
 
   function goToPage(page) {
     setSearchParams((current) => {
@@ -76,6 +133,13 @@ export default function TaskListPage() {
           </p>
         </div>
       </header>
+
+      <TaskFilters
+        filters={filters}
+        categories={categories}
+        onChange={updateFilter}
+        onClear={clearFilters}
+      />
 
       {result.error && !loading ? (
         <div className="list-error" role="alert">
@@ -138,8 +202,20 @@ export default function TaskListPage() {
 
           {!loading && tasks.length === 0 ? (
             <div className="task-empty">
-              <h2>No tasks yet</h2>
-              <p>Tasks you create or that are assigned to you appear here.</p>
+              {hasFilters ? (
+                <>
+                  <h2>No tasks match these filters</h2>
+                  <p>Try another status, or clear the search.</p>
+                  <Button variant="secondary" onClick={clearFilters}>
+                    Clear filters
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <h2>No tasks yet</h2>
+                  <p>Tasks you create or that are assigned to you appear here.</p>
+                </>
+              )}
             </div>
           ) : null}
         </div>

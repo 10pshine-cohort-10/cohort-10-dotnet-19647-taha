@@ -14,3 +14,8 @@ export async function getTasks(params = {}, { signal } = {}) {
   const { data } = await apiClient.get('/tasks', { params: cleanParams(params), signal })
   return data
 }
+
+export async function getCategories({ signal } = {}) {
+  const { data } = await apiClient.get('/categories', { signal })
+  return data
+}

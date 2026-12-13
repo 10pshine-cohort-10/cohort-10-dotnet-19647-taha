@@ -122,7 +122,12 @@
 }
 
 .task-empty p {
+  margin-bottom: var(--space-4);
   color: var(--color-muted);
+}
+
+.task-empty p:last-child {
+  margin-bottom: 0;
 }
 
 .pager {
