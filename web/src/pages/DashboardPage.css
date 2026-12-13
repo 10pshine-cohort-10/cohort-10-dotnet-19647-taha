@@ -80,6 +80,8 @@
 .dashboard__stat-value {
   min-height: 2.25rem;
   font-family: var(--font-heading);
+  /* Cormorant's default old-style digits make a 0 read like an o */
+  font-variant-numeric: lining-nums;
   font-size: var(--text-3xl);
   line-height: 1;
 }
