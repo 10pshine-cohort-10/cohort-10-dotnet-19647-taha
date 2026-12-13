@@ -11,6 +11,9 @@ namespace TaskManager.Infrastructure.Services;
 
 public sealed class CategoryService : ICategoryService
 {
+    private const int MinNameLength = 2;
+    private const int MaxNameLength = 100;
+
     private readonly AppDbContext _context;
     private readonly IMapper _mapper;
     private readonly ILogger<CategoryService> _logger;
@@ -46,11 +49,12 @@ public sealed class CategoryService : ICategoryService
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        await EnsureNameIsUniqueAsync(request.Name, excludeId: null, cancellationToken);
+        var name = NormalizeName(request.Name);
+        await EnsureNameIsUniqueAsync(name, excludeId: null, cancellationToken);
 
         var category = _mapper.Map<Category>(request);
         _context.Categories.Add(category);
-        await _context.SaveChangesAsync(cancellationToken);
+        await SaveWithUniqueNameAsync(name, excludeId: null, cancellationToken);
 
         _logger.LogInformation("Category {CategoryId} created with name {CategoryName}", category.Id, category.Name);
         return _mapper.Map<CategoryDto>(category);
@@ -60,13 +64,14 @@ public sealed class CategoryService : ICategoryService
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        var name = NormalizeName(request.Name);
         var category = await _context.Categories.SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken)
             ?? throw new NotFoundException(nameof(Category), id);
 
-        await EnsureNameIsUniqueAsync(request.Name, excludeId: id, cancellationToken);
+        await EnsureNameIsUniqueAsync(name, excludeId: id, cancellationToken);
 
         _mapper.Map(request, category);
-        await _context.SaveChangesAsync(cancellationToken);
+        await SaveWithUniqueNameAsync(name, excludeId: id, cancellationToken);
 
         _logger.LogInformation("Category {CategoryId} updated with name {CategoryName}", category.Id, category.Name);
         return _mapper.Map<CategoryDto>(category);
@@ -74,6 +79,9 @@ public sealed class CategoryService : ICategoryService
 
     public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
     {
+        // Waits for task writes that are linking this category, so their tasks are unlinked below too.
+        await using var categoryLock = await CategoryLock.AcquireAsync(_context, id, cancellationToken);
+
         var category = await _context.Categories
             .Include(candidate => candidate.Tasks)
             .SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken)
@@ -88,24 +96,69 @@ public sealed class CategoryService : ICategoryService
         var affectedTasks = category.Tasks.Count;
         _context.Categories.Remove(category);
         await _context.SaveChangesAsync(cancellationToken);
+        if (categoryLock is not null)
+        {
+            await categoryLock.CommitAsync(cancellationToken);
+        }
 
         _logger.LogInformation("Category {CategoryId} deleted; {AffectedTaskCount} tasks unlinked", category.Id, affectedTasks);
     }
 
-    private async Task EnsureNameIsUniqueAsync(string? name, Guid? excludeId, CancellationToken cancellationToken)
+    // The request's length check runs on the raw value, so "  A  " passes it; check the saved form too.
+    private static string NormalizeName(string? name)
     {
-        // Compare upper-cased so InMemory tests match SQL Server's case-insensitive collation.
-        var normalizedName = (name ?? string.Empty).Trim().ToUpperInvariant();
-        var exists = await _context.Categories.AnyAsync(
-            category => category.Name.ToUpper() == normalizedName && category.Id != excludeId,
-            cancellationToken);
-
-        if (exists)
+        var trimmed = (name ?? string.Empty).Trim();
+        if (trimmed.Length is >= MinNameLength and <= MaxNameLength)
         {
-            throw new ValidationException(new Dictionary<string, string[]>
-            {
-                ["name"] = ["A category with this name already exists."],
-            });
+            return trimmed;
+        }
+
+        throw new ValidationException(new Dictionary<string, string[]>
+        {
+            ["name"] = [$"Name must be between {MinNameLength} and {MaxNameLength} characters, not counting spaces at the ends."],
+        });
+    }
+
+    private async Task EnsureNameIsUniqueAsync(string name, Guid? excludeId, CancellationToken cancellationToken)
+    {
+        if (await NameIsTakenAsync(name, excludeId, cancellationToken))
+        {
+            throw DuplicateNameException();
         }
     }
+
+    // Two requests can both pass EnsureNameIsUniqueAsync; the unique index then rejects the second save.
+    // Report that as the usual name error instead of a 500, and let every other failure through.
+    private async Task SaveWithUniqueNameAsync(string name, Guid? excludeId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (exception is not DbUpdateConcurrencyException)
+        {
+            if (!await NameIsTakenAsync(name, excludeId, cancellationToken))
+            {
+                throw;
+            }
+
+            _logger.LogWarning("Category name {CategoryName} was taken by a concurrent request", name);
+            throw DuplicateNameException();
+        }
+    }
+
+    private Task<bool> NameIsTakenAsync(string name, Guid? excludeId, CancellationToken cancellationToken)
+    {
+        // Compare upper-cased so InMemory tests match SQL Server's case-insensitive collation.
+        var normalizedName = name.ToUpperInvariant();
+        return _context.Categories.AnyAsync(
+            category => category.Name.ToUpper() == normalizedName && category.Id != excludeId,
+            cancellationToken);
+    }
+
+    private static ValidationException DuplicateNameException() =>
+        new(new Dictionary<string, string[]>
+        {
+            ["name"] = ["A category with this name already exists."],
+        });
 }

@@ -67,6 +67,9 @@ public sealed class TaskService : ITaskService
         var categoryId = NormalizeId(request.CategoryId);
         var assigneeId = NormalizeId(request.AssignedToId) ?? _currentUser.UserId;
         EnsureCanAssign(assigneeId, currentAssigneeId: null);
+
+        // Held until the task is saved, so the category can't be deleted in between.
+        await using var categoryLock = await CategoryLock.AcquireAsync(_context, categoryId, cancellationToken);
         await EnsureCategoryExistsAsync(categoryId, cancellationToken);
         await EnsureAssigneeExistsAsync(assigneeId, cancellationToken);
 
@@ -77,6 +80,10 @@ public sealed class TaskService : ITaskService
 
         _context.TaskItems.Add(task);
         await _context.SaveChangesAsync(cancellationToken);
+        if (categoryLock is not null)
+        {
+            await categoryLock.CommitAsync(cancellationToken);
+        }
 
         _logger.LogInformation("Task {TaskId} created by {UserId} and assigned to {AssigneeId}",
             task.Id, _currentUser.UserId, task.AssignedToId);
@@ -91,6 +98,9 @@ public sealed class TaskService : ITaskService
         var categoryId = NormalizeId(request.CategoryId);
         var assigneeId = NormalizeId(request.AssignedToId) ?? task.AssignedToId;
         EnsureCanAssign(assigneeId, task.AssignedToId);
+
+        // Held until the task is saved, so the category can't be deleted in between.
+        await using var categoryLock = await CategoryLock.AcquireAsync(_context, categoryId, cancellationToken);
         await EnsureCategoryExistsAsync(categoryId, cancellationToken);
 
         // Only a new assignee is checked, so tasks of a soft-deleted assignee stay editable.
@@ -105,6 +115,10 @@ public sealed class TaskService : ITaskService
         task.CategoryId = categoryId;
         task.AssignedToId = assigneeId;
         await _context.SaveChangesAsync(cancellationToken);
+        if (categoryLock is not null)
+        {
+            await categoryLock.CommitAsync(cancellationToken);
+        }
 
         _logger.LogInformation("Task {TaskId} updated by {UserId}", task.Id, _currentUser.UserId);
         if (previousAssigneeId != task.AssignedToId)

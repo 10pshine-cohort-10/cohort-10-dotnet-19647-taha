@@ -62,6 +62,44 @@ public sealed class CategoryServiceTests
     }
 
     [Fact]
+    public async Task Create_WithNameTooShortAfterTrimming_ThrowsValidationForName()
+    {
+        await using var context = TestDatabase.CreateContext();
+        var service = CreateService(context);
+
+        var exception = await Assert.ThrowsAsync<ValidationException>(
+            () => service.CreateAsync(new SaveCategoryRequest { Name = "  A  " }));
+
+        Assert.Contains("name", exception.Errors.Keys);
+        Assert.Empty(await context.Categories.ToListAsync());
+    }
+
+    [Fact]
+    public async Task Create_WithTwoCharactersInsideSpaces_SavesTrimmedName()
+    {
+        await using var context = TestDatabase.CreateContext();
+        var service = CreateService(context);
+
+        var category = await service.CreateAsync(new SaveCategoryRequest { Name = " AB " });
+
+        Assert.Equal("AB", category.Name);
+    }
+
+    [Fact]
+    public async Task Update_WithNameTooShortAfterTrimming_ThrowsValidationAndKeepsName()
+    {
+        await using var context = TestDatabase.CreateContext();
+        var service = CreateService(context);
+        var category = await service.CreateAsync(new SaveCategoryRequest { Name = "Work" });
+
+        var exception = await Assert.ThrowsAsync<ValidationException>(
+            () => service.UpdateAsync(category.Id, new SaveCategoryRequest { Name = "  A  " }));
+
+        Assert.Contains("name", exception.Errors.Keys);
+        Assert.Equal("Work", (await context.Categories.AsNoTracking().SingleAsync()).Name);
+    }
+
+    [Fact]
     public async Task Update_KeepingItsOwnName_Succeeds()
     {
         await using var context = TestDatabase.CreateContext();
