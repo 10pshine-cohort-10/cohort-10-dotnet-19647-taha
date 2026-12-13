@@ -1,6 +1,6 @@
-import { WarningCircleIcon } from '@phosphor-icons/react'
+import { PlusIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { useCallback, useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { parseApiError } from '../api/errors.js'
 import Button from '../components/ui/Button.jsx'
 import Skeleton from '../components/ui/Skeleton.jsx'
@@ -132,6 +132,10 @@ export default function TaskListPage() {
             )}
           </p>
         </div>
+        <Link to="/tasks/new" className="btn btn--primary">
+          <PlusIcon size={18} aria-hidden="true" />
+          New task
+        </Link>
       </header>
 
       <TaskFilters
@@ -179,7 +183,9 @@ export default function TaskListPage() {
                 : null}
               {tasks.map((task) => (
                 <tr key={task.id}>
-                  <td className="task-table__title">{task.title}</td>
+                  <td className="task-table__title">
+                    <Link to={`/tasks/${task.id}`}>{task.title}</Link>
+                  </td>
                   <td>{task.categoryName ?? 'No category'}</td>
                   <td>{assigneeLabel(task)}</td>
                   <td>
@@ -214,6 +220,9 @@ export default function TaskListPage() {
                 <>
                   <h2>No tasks yet</h2>
                   <p>Tasks you create or that are assigned to you appear here.</p>
+                  <Link to="/tasks/new" className="btn btn--primary">
+                    Create your first task
+                  </Link>
                 </>
               )}
             </div>

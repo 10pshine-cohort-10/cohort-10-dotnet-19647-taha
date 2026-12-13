@@ -56,6 +56,16 @@
   background: var(--green-100);
 }
 
+/* A router Link styled as a button keeps the button colours on hover */
+a.btn--primary:hover {
+  color: var(--color-on-primary);
+}
+
+a.btn--secondary:hover,
+a.btn--ghost:hover {
+  color: var(--color-primary);
+}
+
 /* Input */
 .field {
   display: flex;
