@@ -61,7 +61,15 @@ public sealed class TaskService : ITaskService
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        var categoryId = NormalizeId(request.CategoryId);
+        var assigneeId = NormalizeId(request.AssignedToId) ?? _currentUser.UserId;
+        EnsureCanAssign(assigneeId, currentAssigneeId: null);
+        await EnsureCategoryExistsAsync(categoryId, cancellationToken);
+        await EnsureAssigneeExistsAsync(assigneeId, cancellationToken);
+
         var task = _mapper.Map<TaskItem>(request);
+        task.CategoryId = categoryId;
+        task.AssignedToId = assigneeId;
         task.CreatedById = _currentUser.UserId;
 
         _context.TaskItems.Add(task);
@@ -75,7 +83,20 @@ public sealed class TaskService : ITaskService
         ArgumentNullException.ThrowIfNull(request);
 
         var task = await FindTaskAsync(id, cancellationToken);
+        var categoryId = NormalizeId(request.CategoryId);
+        var assigneeId = NormalizeId(request.AssignedToId) ?? task.AssignedToId;
+        EnsureCanAssign(assigneeId, task.AssignedToId);
+        await EnsureCategoryExistsAsync(categoryId, cancellationToken);
+
+        // Only a new assignee is checked, so tasks of a soft-deleted assignee stay editable.
+        if (assigneeId != task.AssignedToId)
+        {
+            await EnsureAssigneeExistsAsync(assigneeId, cancellationToken);
+        }
+
         _mapper.Map(request, task);
+        task.CategoryId = categoryId;
+        task.AssignedToId = assigneeId;
         await _context.SaveChangesAsync(cancellationToken);
 
         return await GetByIdAsync(task.Id, cancellationToken);
@@ -98,6 +119,44 @@ public sealed class TaskService : ITaskService
         await _context.SaveChangesAsync(cancellationToken);
 
         return await GetByIdAsync(task.Id, cancellationToken);
+    }
+
+    private static Guid? NormalizeId(Guid? id) => id == Guid.Empty ? null : id;
+
+    private void EnsureCanAssign(Guid? assigneeId, Guid? currentAssigneeId)
+    {
+        if (_currentUser.IsAdmin || assigneeId == _currentUser.UserId || assigneeId == currentAssigneeId)
+        {
+            return;
+        }
+
+        throw new ForbiddenException("Only admins can assign tasks to other users.");
+    }
+
+    private async Task EnsureCategoryExistsAsync(Guid? categoryId, CancellationToken cancellationToken)
+    {
+        if (categoryId is null || await _context.Categories.AnyAsync(category => category.Id == categoryId, cancellationToken))
+        {
+            return;
+        }
+
+        throw new ValidationException(new Dictionary<string, string[]>
+        {
+            ["categoryId"] = ["The selected category does not exist."],
+        });
+    }
+
+    private async Task EnsureAssigneeExistsAsync(Guid? assigneeId, CancellationToken cancellationToken)
+    {
+        if (assigneeId is null || await _context.Users.AnyAsync(user => user.Id == assigneeId, cancellationToken))
+        {
+            return;
+        }
+
+        throw new ValidationException(new Dictionary<string, string[]>
+        {
+            ["assignedToId"] = ["The selected user does not exist."],
+        });
     }
 
     private async Task<TaskItem> FindTaskAsync(Guid id, CancellationToken cancellationToken)

@@ -14,4 +14,14 @@ public sealed class SaveTaskRequest
 
     [EnumDataType(typeof(TaskItemStatus))]
     public TaskItemStatus Status { get; set; } = TaskItemStatus.Pending;
+
+    [EnumDataType(typeof(Priority))]
+    public Priority Priority { get; set; } = Priority.Medium;
+
+    public DateTime? DueDate { get; set; }
+
+    public Guid? CategoryId { get; set; }
+
+    // Empty means the current user on create and the current assignee on update.
+    public Guid? AssignedToId { get; set; }
 }
