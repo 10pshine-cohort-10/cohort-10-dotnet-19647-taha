@@ -78,6 +78,11 @@
   color: var(--color-error);
 }
 
+.task-detail__actions {
+  display: flex;
+  gap: var(--space-3);
+}
+
 .task-detail__back {
   display: inline-flex;
   align-items: center;

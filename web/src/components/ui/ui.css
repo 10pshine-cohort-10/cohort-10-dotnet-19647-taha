@@ -56,6 +56,29 @@
   background: var(--green-100);
 }
 
+/* Destructive actions: solid in a confirm dialog, outlined where they first appear */
+.btn--danger {
+  color: var(--color-surface);
+  background: var(--color-error);
+  border-color: var(--color-error);
+}
+
+.btn--danger:hover:not(:disabled) {
+  background: var(--color-error-hover);
+  border-color: var(--color-error-hover);
+}
+
+.btn--danger-outline {
+  color: var(--color-error);
+  background: var(--color-surface);
+  border-color: var(--color-border);
+}
+
+.btn--danger-outline:hover:not(:disabled) {
+  background: var(--color-error-tint);
+  border-color: var(--color-error);
+}
+
 /* A router Link styled as a button keeps the button colours on hover */
 a.btn--primary:hover {
   color: var(--color-on-primary);
@@ -284,4 +307,45 @@ a.btn--ghost:hover {
 .form-error svg {
   flex-shrink: 0;
   margin-top: 0.125rem;
+}
+
+/* Confirm dialog */
+.confirm-dialog {
+  width: min(28rem, calc(100vw - 2rem));
+  padding: var(--space-6);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+}
+
+.confirm-dialog::backdrop {
+  background: rgb(28 42 33 / 0.55);
+}
+
+.confirm-dialog__title {
+  margin-bottom: var(--space-3);
+  font-size: var(--text-2xl);
+}
+
+.confirm-dialog__body {
+  margin-bottom: var(--space-5);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+
+.confirm-dialog__body strong {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.confirm-dialog .form-error {
+  margin-bottom: var(--space-4);
+}
+
+.confirm-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
 }

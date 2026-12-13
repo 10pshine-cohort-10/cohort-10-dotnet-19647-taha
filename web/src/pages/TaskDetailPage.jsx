@@ -1,11 +1,14 @@
-import { ArrowLeftIcon } from '@phosphor-icons/react'
+import { ArrowLeftIcon, PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { parseApiError } from '../api/errors.js'
+import Button from '../components/ui/Button.jsx'
+import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
 import Skeleton from '../components/ui/Skeleton.jsx'
+import useAuth from '../context/useAuth.js'
 import StatusBadge from '../features/tasks/StatusBadge.jsx'
 import { assigneeLabel, formatDate, priorityLabel } from '../features/tasks/taskOptions.js'
-import { getTask } from '../features/tasks/tasksApi.js'
+import { deleteTask, getTask } from '../features/tasks/tasksApi.js'
 import './TaskListPage.css'
 import './TaskDetailPage.css'
 
@@ -26,7 +29,12 @@ function dueHint(task) {
 
 export default function TaskDetailPage() {
   const { id } = useParams()
+  const navigate = useNavigate()
+  const { isAdmin, user } = useAuth()
   const [result, setResult] = useState({ id: null, task: null, error: null })
+  const [confirming, setConfirming] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -46,6 +54,25 @@ export default function TaskDetailPage() {
   const loading = result.id !== id
   const { task, error } = result
   const hint = task ? dueHint(task) : null
+  // Mirrors the API: admins delete anything, everyone else only tasks they created.
+  const canDelete = Boolean(task) && (isAdmin || task.createdById === user?.id)
+
+  function openConfirm() {
+    setDeleteError('')
+    setConfirming(true)
+  }
+
+  async function handleDelete() {
+    setDeleting(true)
+    setDeleteError('')
+    try {
+      await deleteTask(id)
+      navigate('/tasks', { replace: true })
+    } catch (error) {
+      setDeleteError(parseApiError(error, [], 'We could not delete the task. Try again.').message)
+      setDeleting(false)
+    }
+  }
 
   return (
     <section>
@@ -96,6 +123,18 @@ export default function TaskDetailPage() {
                 Created {formatDate(task.createdAt)}
                 {task.updatedAt && `, updated ${formatDate(task.updatedAt)}`}
               </p>
+            </div>
+            <div className="task-detail__actions">
+              <Link to={`/tasks/${task.id}/edit`} className="btn btn--secondary">
+                <PencilSimpleIcon size={16} aria-hidden="true" />
+                Edit
+              </Link>
+              {canDelete && (
+                <Button variant="danger-outline" onClick={openConfirm}>
+                  <TrashIcon size={16} aria-hidden="true" />
+                  Delete
+                </Button>
+              )}
             </div>
           </header>
 
@@ -150,6 +189,20 @@ export default function TaskDetailPage() {
               </dl>
             </div>
           </div>
+
+          <ConfirmDialog
+            open={confirming}
+            title="Delete this task?"
+            confirmLabel="Delete task"
+            busy={deleting}
+            error={deleteError}
+            onConfirm={handleDelete}
+            onCancel={() => setConfirming(false)}
+          >
+            <p>
+              <strong>{task.title}</strong> will be removed for everyone. This cannot be undone.
+            </p>
+          </ConfirmDialog>
         </>
       )}
     </section>

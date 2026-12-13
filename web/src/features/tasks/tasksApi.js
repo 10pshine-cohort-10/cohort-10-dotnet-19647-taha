@@ -67,3 +67,7 @@ export async function updateTask(id, values) {
   const { data } = await apiClient.put(`/tasks/${id}`, toRequest(values))
   return data
 }
+
+export async function deleteTask(id) {
+  await apiClient.delete(`/tasks/${id}`)
+}

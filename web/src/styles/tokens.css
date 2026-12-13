@@ -21,6 +21,7 @@
 
   /* Feedback */
   --color-error: #7a3b24;
+  --color-error-hover: #63301d;
   --color-error-tint: #f3e7e0;
 
   /* Semantic aliases */
