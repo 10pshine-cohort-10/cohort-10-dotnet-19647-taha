@@ -58,4 +58,15 @@ public sealed class CategoriesController : ControllerBase
         var category = await _categoryService.UpdateAsync(id, request, cancellationToken);
         return Ok(category);
     }
+
+    [HttpDelete("{id:guid}")]
+    [Authorize(Policy = Policies.Admin)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
+    {
+        await _categoryService.DeleteAsync(id, cancellationToken);
+        return NoContent();
+    }
 }

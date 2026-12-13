@@ -72,6 +72,26 @@ public sealed class CategoryService : ICategoryService
         return _mapper.Map<CategoryDto>(category);
     }
 
+    public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var category = await _context.Categories
+            .Include(candidate => candidate.Tasks)
+            .SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken)
+            ?? throw new NotFoundException(nameof(Category), id);
+
+        // Unlink tasks one by one: ExecuteUpdate is not supported by the InMemory provider used in tests.
+        foreach (var task in category.Tasks)
+        {
+            task.CategoryId = null;
+        }
+
+        var affectedTasks = category.Tasks.Count;
+        _context.Categories.Remove(category);
+        await _context.SaveChangesAsync(cancellationToken);
+
+        _logger.LogInformation("Category {CategoryId} deleted; {AffectedTaskCount} tasks unlinked", category.Id, affectedTasks);
+    }
+
     private async Task EnsureNameIsUniqueAsync(string? name, Guid? excludeId, CancellationToken cancellationToken)
     {
         // Compare upper-cased so InMemory tests match SQL Server's case-insensitive collation.
