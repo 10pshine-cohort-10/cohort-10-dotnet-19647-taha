@@ -4,13 +4,13 @@ import { useSearchParams } from 'react-router'
 import { parseApiError } from '../api/errors.js'
 import Button from '../components/ui/Button.jsx'
 import useAuth from '../context/useAuth.js'
+import StatusBadge from '../features/tasks/StatusBadge.jsx'
 import { getTasks } from '../features/tasks/tasksApi.js'
 import {
   assigneeLabel,
   formatDate,
   isOverdue,
   priorityLabel,
-  statusOption,
 } from '../features/tasks/taskOptions.js'
 import './TaskListPage.css'
 
@@ -102,7 +102,9 @@ export default function TaskListPage() {
                       {priorityLabel(task.priority)}
                     </span>
                   </td>
-                  <td>{statusOption(task.status).label}</td>
+                  <td>
+                    <StatusBadge status={task.status} />
+                  </td>
                   <td
                     className={isOverdue(task) ? 'task-table__due is-overdue' : 'task-table__due'}
                   >
