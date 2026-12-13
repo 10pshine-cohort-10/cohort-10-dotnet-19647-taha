@@ -57,6 +57,7 @@ public sealed class UserManagementService : IUserManagementService
         // Stops the last admin from locking everyone out by deleting themselves.
         if (id == _currentUser.UserId)
         {
+            _logger.LogWarning("Admin {AdminId} tried to delete their own account", _currentUser.UserId);
             throw new ValidationException("You can't delete your own account.");
         }
 
@@ -65,5 +66,7 @@ public sealed class UserManagementService : IUserManagementService
 
         _context.Users.Remove(user);
         await _context.SaveChangesAsync(cancellationToken);
+
+        _logger.LogInformation("User {UserId} deleted by admin {AdminId}", user.Id, _currentUser.UserId);
     }
 }
