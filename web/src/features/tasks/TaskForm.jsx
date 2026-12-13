@@ -1,4 +1,6 @@
+import { WarningCircleIcon } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
+import { parseApiError } from '../../api/errors.js'
 import Button from '../../components/ui/Button.jsx'
 import Input from '../../components/ui/Input.jsx'
 import Select from '../../components/ui/Select.jsx'
@@ -6,6 +8,8 @@ import useAuth from '../../context/useAuth.js'
 import StatusBadge from './StatusBadge.jsx'
 import { emptyTask, formatDate, PRIORITIES, priorityLabel, TASK_STATUSES } from './taskOptions.js'
 import { getAssignees, getCategories } from './tasksApi.js'
+import { hasErrors } from '../auth/validation.js'
+import { validateTask } from './taskValidation.js'
 import './TaskForm.css'
 
 const priorityHints = {
@@ -31,6 +35,8 @@ export default function TaskForm({
   }))
   const [categories, setCategories] = useState([])
   const [assignees, setAssignees] = useState([])
+  const [errors, setErrors] = useState({})
+  const [formError, setFormError] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -58,11 +64,30 @@ export default function TaskForm({
   function handleChange(event) {
     const { name, value } = event.target
     setValues((current) => ({ ...current, [name]: value }))
+    setErrors((current) => (current[name] ? { ...current, [name]: undefined } : current))
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
-    Promise.resolve(onSubmit?.(values)).catch(() => {})
+    const clientErrors = validateTask(values)
+    setErrors(clientErrors)
+    if (hasErrors(clientErrors)) {
+      setFormError('')
+      return
+    }
+
+    try {
+      setFormError('')
+      await onSubmit?.(values)
+    } catch (error) {
+      const { message, fieldErrors } = parseApiError(
+        error,
+        Object.keys(emptyTask),
+        'We could not save the task. Try again.',
+      )
+      setErrors(fieldErrors)
+      setFormError(message)
+    }
   }
 
   const categoryName = categories.find(({ id }) => id === values.categoryId)?.name
@@ -85,8 +110,9 @@ export default function TaskForm({
             maxLength={200}
             value={values.title}
             onChange={handleChange}
+            error={errors.title}
           />
-          <div className="field">
+          <div className={errors.description ? 'field field--invalid' : 'field'}>
             <label className="field__label" htmlFor="task-description">
               Description
             </label>
@@ -98,7 +124,15 @@ export default function TaskForm({
               maxLength={2000}
               value={values.description}
               onChange={handleChange}
+              aria-invalid={errors.description ? true : undefined}
+              aria-describedby={errors.description ? 'task-description-error' : undefined}
             />
+            {errors.description && (
+              <p id="task-description-error" className="field__error">
+                <WarningCircleIcon size={14} weight="bold" aria-hidden="true" />
+                {errors.description}
+              </p>
+            )}
           </div>
         </fieldset>
 
@@ -112,6 +146,7 @@ export default function TaskForm({
               name="assignedToId"
               value={values.assignedToId}
               onChange={handleChange}
+              error={errors.assignedToId}
               disabled={!isAdmin && assigneeOptions.length === 0}
               hint={isAdmin ? undefined : 'Only admins can assign tasks to other people.'}
             >
@@ -127,6 +162,7 @@ export default function TaskForm({
               name="categoryId"
               value={values.categoryId}
               onChange={handleChange}
+              error={errors.categoryId}
             >
               <option value="">No category</option>
               {categories.map(({ id, name }) => (
@@ -139,10 +175,18 @@ export default function TaskForm({
               label="Due date"
               name="dueDate"
               type="date"
+              required
               value={values.dueDate}
               onChange={handleChange}
+              error={errors.dueDate}
             />
-            <Select label="Status" name="status" value={values.status} onChange={handleChange}>
+            <Select
+              label="Status"
+              name="status"
+              value={values.status}
+              onChange={handleChange}
+              error={errors.status}
+            >
               {TASK_STATUSES.map(({ value, label }) => (
                 <option key={value} value={value}>
                   {label}
@@ -172,6 +216,13 @@ export default function TaskForm({
             ))}
           </div>
         </fieldset>
+
+        {formError && (
+          <p className="form-error" role="alert">
+            <WarningCircleIcon size={16} weight="bold" aria-hidden="true" />
+            {formError}
+          </p>
+        )}
 
         <div className="task-form__actions">
           <Button type="submit" loading={submitting}>

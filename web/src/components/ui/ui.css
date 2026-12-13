@@ -267,3 +267,21 @@ a.btn--ghost:hover {
   background-position: right var(--space-3) center;
   cursor: pointer;
 }
+
+/* Form-level error, shown above a form's actions */
+.form-error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-error);
+  border-radius: var(--radius-control);
+  background: var(--color-error-tint);
+  color: var(--color-error);
+  font-size: var(--text-sm);
+}
+
+.form-error svg {
+  flex-shrink: 0;
+  margin-top: 0.125rem;
+}
