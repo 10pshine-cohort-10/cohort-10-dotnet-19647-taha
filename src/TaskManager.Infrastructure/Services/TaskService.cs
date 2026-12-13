@@ -29,7 +29,7 @@ public sealed class TaskService : ITaskService
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        var tasks = _context.TaskItems.AsNoTracking();
+        var tasks = _context.TaskItems.AsNoTracking().VisibleTo(_currentUser);
         var totalCount = await tasks.CountAsync(cancellationToken);
 
         // Due date first with undated tasks last, then newest; Id keeps paging stable.
@@ -48,8 +48,10 @@ public sealed class TaskService : ITaskService
 
     public async Task<TaskDto> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
+        // Someone else's task is reported as missing, not forbidden, so ids don't leak.
         var task = await _context.TaskItems
             .AsNoTracking()
+            .VisibleTo(_currentUser)
             .Where(candidate => candidate.Id == id)
             .ProjectTo<TaskDto>(_mapper.ConfigurationProvider)
             .SingleOrDefaultAsync(cancellationToken);
@@ -161,7 +163,9 @@ public sealed class TaskService : ITaskService
 
     private async Task<TaskItem> FindTaskAsync(Guid id, CancellationToken cancellationToken)
     {
-        return await _context.TaskItems.SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken)
+        return await _context.TaskItems
+            .VisibleTo(_currentUser)
+            .SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken)
             ?? throw new NotFoundException("Task", id);
     }
 }
