@@ -62,7 +62,7 @@ export default function TaskForm({
 
   function handleSubmit(event) {
     event.preventDefault()
-    onSubmit?.(values)
+    Promise.resolve(onSubmit?.(values)).catch(() => {})
   }
 
   const categoryName = categories.find(({ id }) => id === values.categoryId)?.name

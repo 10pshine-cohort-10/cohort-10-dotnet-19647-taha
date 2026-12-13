@@ -149,3 +149,9 @@
   font-size: var(--text-sm);
   color: var(--color-muted);
 }
+
+.form-skeleton {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 54rem;
+}

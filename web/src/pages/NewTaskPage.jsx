@@ -1,9 +1,22 @@
+import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import TaskForm from '../features/tasks/TaskForm.jsx'
+import { createTask } from '../features/tasks/tasksApi.js'
 import './TaskListPage.css'
 
 export default function NewTaskPage() {
   const navigate = useNavigate()
+  const [submitting, setSubmitting] = useState(false)
+
+  async function handleSubmit(values) {
+    setSubmitting(true)
+    try {
+      const task = await createTask(values)
+      navigate(`/tasks/${task.id}`)
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   return (
     <section>
@@ -16,8 +29,12 @@ export default function NewTaskPage() {
           </p>
         </div>
       </header>
-      {/* Saving is wired up in the next commit. */}
-      <TaskForm submitLabel="Create task" onCancel={() => navigate('/tasks')} />
+      <TaskForm
+        submitLabel="Create task"
+        submitting={submitting}
+        onSubmit={handleSubmit}
+        onCancel={() => navigate('/tasks')}
+      />
     </section>
   )
 }
