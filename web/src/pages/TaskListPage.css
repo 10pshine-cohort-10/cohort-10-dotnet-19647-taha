@@ -1,0 +1,132 @@
+/* Page header, shared by the task screens. Named apart from the dashboard's .page-header band. */
+.task-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+
+.task-header .eyebrow {
+  margin-bottom: var(--space-3);
+}
+
+.task-header h1 {
+  margin-bottom: var(--space-1);
+}
+
+.task-header__meta {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.list-error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--color-error);
+  background: var(--color-error-tint);
+  border: 1px solid var(--color-error);
+  border-radius: var(--radius-control);
+}
+
+.list-error svg {
+  flex-shrink: 0;
+}
+
+.list-error .btn {
+  margin-left: auto;
+}
+
+/* Task table */
+.task-table-wrap {
+  overflow-x: auto;
+}
+
+.task-table {
+  width: 100%;
+  min-width: 52rem;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.task-table th {
+  padding: var(--space-3);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-align: left;
+  text-transform: uppercase;
+  color: var(--color-muted);
+  border-bottom: 1px solid var(--color-text);
+}
+
+.task-table td {
+  padding: var(--space-4) var(--space-3);
+  color: var(--color-text);
+  vertical-align: middle;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.task-table tbody tr:hover {
+  background: var(--color-surface);
+}
+
+.task-table__title {
+  width: 34%;
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.task-table__due {
+  white-space: nowrap;
+}
+
+.task-table__due.is-overdue {
+  font-weight: 600;
+  color: var(--color-error);
+}
+
+.priority {
+  font-weight: 600;
+}
+
+.priority--high {
+  color: var(--color-error);
+}
+
+.priority--medium {
+  color: var(--brass-text);
+}
+
+.priority--low {
+  color: var(--color-muted);
+}
+
+.task-empty {
+  padding: var(--space-7) var(--space-4);
+  text-align: center;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.task-empty h2 {
+  margin-bottom: var(--space-2);
+}
+
+.task-empty p {
+  color: var(--color-muted);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
