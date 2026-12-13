@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using TaskManager.Application.Auth;
 using TaskManager.Application.Categories;
+using TaskManager.Application.Dashboard;
 using TaskManager.Application.Tasks;
 using TaskManager.Application.Users;
 using TaskManager.Domain.Entities;
@@ -60,6 +61,7 @@ public static class DependencyInjection
 
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<ITaskService, TaskService>();
+        services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<IUserManagementService, UserManagementService>();
 
         return services;
