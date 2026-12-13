@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { parseApiError } from '../api/errors.js'
 import Button from '../components/ui/Button.jsx'
+import Skeleton from '../components/ui/Skeleton.jsx'
 import useAuth from '../context/useAuth.js'
 import StatusBadge from '../features/tasks/StatusBadge.jsx'
 import { getTasks } from '../features/tasks/tasksApi.js'
@@ -15,6 +16,8 @@ import {
 import './TaskListPage.css'
 
 const PAGE_SIZE = 20
+const SKELETON_ROWS = 6
+const skeletonWidths = ['70%', '5rem', '6rem', '3.5rem', '5.5rem', '4.5rem']
 
 function readQuery(searchParams) {
   const page = Number(searchParams.get('page'))
@@ -65,7 +68,11 @@ export default function TaskListPage() {
           <p className="eyebrow">{isAdmin ? 'Every task in the workspace' : 'Your tasks'}</p>
           <h1>Tasks</h1>
           <p className="task-header__meta">
-            {loading ? 'Loading tasks' : `${totalCount} ${totalCount === 1 ? 'task' : 'tasks'}`}
+            {loading ? (
+              <Skeleton width="4rem" height="1.25rem" />
+            ) : (
+              `${totalCount} ${totalCount === 1 ? 'task' : 'tasks'}`
+            )}
           </p>
         </div>
       </header>
@@ -80,7 +87,10 @@ export default function TaskListPage() {
         </div>
       ) : (
         <div className="task-table-wrap">
-          <table className="task-table">
+          <p className="visually-hidden" role="status">
+            {loading ? 'Loading tasks' : ''}
+          </p>
+          <table className="task-table" aria-busy={loading}>
             <thead>
               <tr>
                 <th scope="col">Title</th>
@@ -92,6 +102,17 @@ export default function TaskListPage() {
               </tr>
             </thead>
             <tbody>
+              {loading
+                ? Array.from({ length: SKELETON_ROWS }, (_, row) => (
+                    <tr key={row} className="task-table__skeleton" aria-hidden="true">
+                      {skeletonWidths.map((width, cell) => (
+                        <td key={cell} className={cell === 0 ? 'task-table__title' : undefined}>
+                          <Skeleton width={width} height="1rem" />
+                        </td>
+                      ))}
+                    </tr>
+                  ))
+                : null}
               {tasks.map((task) => (
                 <tr key={task.id}>
                   <td className="task-table__title">{task.title}</td>
