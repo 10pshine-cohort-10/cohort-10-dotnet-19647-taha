@@ -60,6 +60,7 @@ public static class DependencyInjection
 
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<ITaskService, TaskService>();
+        services.AddScoped<IUserManagementService, UserManagementService>();
 
         return services;
     }
