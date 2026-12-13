@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using TaskManager.Application.Auth;
 using TaskManager.Application.Categories;
+using TaskManager.Application.Tasks;
 using TaskManager.Application.Users;
 using TaskManager.Domain.Entities;
 using TaskManager.Infrastructure.Identity;
@@ -58,6 +59,7 @@ public static class DependencyInjection
             typeof(CategoryMappingProfile).Assembly);
 
         services.AddScoped<ICategoryService, CategoryService>();
+        services.AddScoped<ITaskService, TaskService>();
 
         return services;
     }
