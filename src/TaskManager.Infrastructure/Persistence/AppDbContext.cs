@@ -54,6 +54,13 @@ public class AppDbContext : IdentityDbContext<User, IdentityRole<Guid>, Guid>
                 entry.State = EntityState.Modified;
                 softDeletable.IsDeleted = true;
                 softDeletable.DeletedAt = now;
+
+                // A new stamp makes any Identity update loaded before the delete (a login in flight)
+                // fail its concurrency check instead of writing IsDeleted = false back.
+                if (entry.Entity is User user)
+                {
+                    user.ConcurrencyStamp = Guid.NewGuid().ToString();
+                }
             }
 
             if (entry.Entity is not IAuditable auditable)
