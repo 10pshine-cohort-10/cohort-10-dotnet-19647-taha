@@ -98,6 +98,7 @@ public sealed class TaskService : ITaskService
         var categoryId = NormalizeId(request.CategoryId);
         var assigneeId = NormalizeId(request.AssignedToId) ?? task.AssignedToId;
         EnsureCanAssign(assigneeId, task.AssignedToId);
+        await EnsureDeletedAssigneeIsKeptAsync(task, assigneeId, cancellationToken);
 
         // Held until the task is saved, so the category can't be deleted in between.
         await using var categoryLock = await CategoryLock.AcquireAsync(_context, categoryId, cancellationToken);
@@ -211,6 +212,28 @@ public sealed class TaskService : ITaskService
         _logger.LogWarning("User {UserId} tried to assign a task to {AssigneeId} without admin rights",
             _currentUser.UserId, assigneeId);
         throw new ForbiddenException("Only admins can assign tasks to other users.");
+    }
+
+    // A deleted assignee stays on the task until an admin reassigns it; nobody else may replace them,
+    // not even with themselves.
+    private async Task EnsureDeletedAssigneeIsKeptAsync(TaskItem task, Guid? assigneeId, CancellationToken cancellationToken)
+    {
+        if (_currentUser.IsAdmin || task.AssignedToId is not { } currentAssigneeId || assigneeId == currentAssigneeId)
+        {
+            return;
+        }
+
+        var currentAssigneeIsDeleted = await _context.Users
+            .IgnoreQueryFilters()
+            .AnyAsync(user => user.Id == currentAssigneeId && user.IsDeleted, cancellationToken);
+        if (!currentAssigneeIsDeleted)
+        {
+            return;
+        }
+
+        _logger.LogWarning("User {UserId} tried to reassign task {TaskId} from deleted user {AssigneeId}",
+            _currentUser.UserId, task.Id, currentAssigneeId);
+        throw new ForbiddenException("Only an admin can reassign a task whose assignee was deleted.");
     }
 
     private void LogStatusChange(TaskItem task, TaskItemStatus previousStatus)

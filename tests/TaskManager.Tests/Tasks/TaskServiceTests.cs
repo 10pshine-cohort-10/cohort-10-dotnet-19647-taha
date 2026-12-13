@@ -195,6 +195,57 @@ public sealed class TaskServiceTests
         Assert.Null(updated.AssignedToName);
     }
 
+    [Fact]
+    public async Task Update_ByCreator_WhenAssigneeWasSoftDeleted_CannotTakeTheTask()
+    {
+        await using var context = TestDatabase.CreateContext();
+        var alice = await AddUserAsync(context, "Alice");
+        var bob = await AddUserAsync(context, "Bob");
+        var task = await AddTaskAsync(context, "Shared task", createdBy: alice, assignedTo: bob);
+        context.Users.Remove(bob);
+        await context.SaveChangesAsync();
+        context.ChangeTracker.Clear();
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => CreateService(context, alice).UpdateAsync(task.Id,
+            new SaveTaskRequest { Title = "Shared task", AssignedToId = alice.Id }));
+
+        context.ChangeTracker.Clear();
+        Assert.Equal(bob.Id, (await context.TaskItems.SingleAsync()).AssignedToId);
+    }
+
+    [Fact]
+    public async Task Update_ByCreator_WhenAssigneeWasSoftDeleted_CanEditAndKeepTheAssignee()
+    {
+        await using var context = TestDatabase.CreateContext();
+        var alice = await AddUserAsync(context, "Alice");
+        var bob = await AddUserAsync(context, "Bob");
+        var task = await AddTaskAsync(context, "Shared task", createdBy: alice, assignedTo: bob);
+        context.Users.Remove(bob);
+        await context.SaveChangesAsync();
+        context.ChangeTracker.Clear();
+
+        var updated = await CreateService(context, alice).UpdateAsync(task.Id,
+            new SaveTaskRequest { Title = "Shared task, edited" });
+
+        Assert.Equal("Shared task, edited", updated.Title);
+        Assert.Equal(bob.Id, updated.AssignedToId);
+    }
+
+    [Fact]
+    public async Task Update_ByCreator_WhenAssigneeIsActive_CanTakeTheTask()
+    {
+        await using var context = TestDatabase.CreateContext();
+        var alice = await AddUserAsync(context, "Alice");
+        var bob = await AddUserAsync(context, "Bob");
+        var task = await AddTaskAsync(context, "Shared task", createdBy: alice, assignedTo: bob);
+        context.ChangeTracker.Clear();
+
+        var updated = await CreateService(context, alice).UpdateAsync(task.Id,
+            new SaveTaskRequest { Title = "Shared task", AssignedToId = alice.Id });
+
+        Assert.Equal(alice.Id, updated.AssignedToId);
+    }
+
     private static TaskService CreateService(AppDbContext context, User user, bool isAdmin = false) =>
         new(context, TestMapper.Create(), new FakeCurrentUser(user.Id, isAdmin), NullLogger<TaskService>.Instance);
 
