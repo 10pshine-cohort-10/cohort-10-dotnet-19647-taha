@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import PageHeader from '../components/PageHeader.jsx'
 import Button from '../components/ui/Button.jsx'
+import Skeleton from '../components/ui/Skeleton.jsx'
 import { parseApiError } from '../api/errors.js'
 import useAuth from '../context/useAuth.js'
 import { getTaskStats } from '../features/dashboard/dashboardApi.js'
@@ -31,6 +32,7 @@ export default function DashboardPage() {
   const firstName = user?.fullName?.trim().split(/\s+/)[0]
   const [state, setState] = useState({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
+  const loading = state.status === 'loading'
 
   useEffect(() => {
     const controller = new AbortController()
@@ -73,11 +75,10 @@ export default function DashboardPage() {
       />
 
       <div className="container dashboard__body">
-        <section
-          className="dashboard__summary"
-          aria-labelledby="task-summary"
-          aria-busy={state.status === 'loading'}
-        >
+        <section className="dashboard__summary" aria-labelledby="task-summary" aria-busy={loading}>
+          <p className="visually-hidden" role="status">
+            {loading ? 'Loading task counts' : ''}
+          </p>
           <div className="dashboard__summary-header">
             <h2 id="task-summary" className="dashboard__summary-title">
               Tasks by status
@@ -107,14 +108,18 @@ export default function DashboardPage() {
                       {label}
                     </p>
                     <p className="dashboard__stat-value">
-                      {state.status === 'ready' ? state.stats[key] : null}
+                      {loading ? <Skeleton width="3rem" height="2.25rem" /> : state.stats[key]}
                     </p>
                     <p className="dashboard__stat-caption">{caption}</p>
                   </div>
                 ))}
               </div>
               <p className="dashboard__summary-footer">
-                {state.status === 'ready' && formatTotal(state.stats.total)}{' '}
+                {loading ? (
+                  <Skeleton width="8rem" height="1.25rem" />
+                ) : (
+                  <span>{formatTotal(state.stats.total)}</span>
+                )}
                 <Link to="/tasks" className="dashboard__summary-link">
                   View all tasks
                 </Link>
