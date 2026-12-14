@@ -1,19 +1,51 @@
 import apiClient from '../../api/client.js'
 import { unexpectedResponseError } from '../../api/errors.js'
+import { PRIORITIES, TASK_STATUSES, parseDate } from './taskOptions.js'
 
 function isString(value) {
   return typeof value === 'string'
 }
 
-// The fields the screens read without further checks.
+// Optional fields may be null or left out, but never another type.
+function isOptional(value, check) {
+  return value === null || value === undefined || check(value)
+}
+
+// "2026-12-02" or "2026-12-02T...". The edit form puts the first ten characters in a date input,
+// so they must be a real date on their own.
+const DUE_DATE = /^\d{4}-\d{2}-\d{2}(T|$)/
+
+function isDueDate(value) {
+  return (
+    isString(value) &&
+    DUE_DATE.test(value) &&
+    parseDate(value.slice(0, 10)) !== null &&
+    parseDate(value) !== null
+  )
+}
+
+function isOneOf(options, value) {
+  return options.some((option) => option.value === value)
+}
+
+// Every TaskDto field the screens read.
 function isTask(value) {
   return (
     value !== null &&
     typeof value === 'object' &&
     isString(value.id) &&
     isString(value.title) &&
-    isString(value.status) &&
-    isString(value.priority)
+    isOneOf(TASK_STATUSES, value.status) &&
+    isOneOf(PRIORITIES, value.priority) &&
+    isString(value.createdById) &&
+    isString(value.createdAt) &&
+    isOptional(value.description, isString) &&
+    isOptional(value.dueDate, isDueDate) &&
+    isOptional(value.categoryId, isString) &&
+    isOptional(value.categoryName, isString) &&
+    isOptional(value.assignedToId, isString) &&
+    isOptional(value.assignedToName, isString) &&
+    isOptional(value.updatedAt, isString)
   )
 }
 
@@ -23,8 +55,9 @@ function isNamed(value, nameKey) {
   )
 }
 
-function requireList(data) {
-  if (!Array.isArray(data)) throw unexpectedResponseError()
+// One bad entry fails the whole response, so a list is never shown with entries missing.
+function requireList(data, isValid) {
+  if (!Array.isArray(data) || !data.every(isValid)) throw unexpectedResponseError()
   return data
 }
 
@@ -40,23 +73,29 @@ function cleanParams(params) {
 // Returns { items, page, pageSize, totalCount }. Users get their own tasks, admins get all.
 export async function getTasks(params = {}, { signal } = {}) {
   const { data } = await apiClient.get('/tasks', { params: cleanParams(params), signal })
-  if (data === null || typeof data !== 'object' || !Number.isInteger(data.totalCount)) {
+  if (
+    data === null ||
+    typeof data !== 'object' ||
+    !Number.isInteger(data.totalCount) ||
+    data.totalCount < 0
+  ) {
     throw unexpectedResponseError()
   }
-  return { ...data, items: requireList(data.items).filter(isTask) }
+  return { ...data, items: requireList(data.items, isTask) }
 }
 
 export async function getCategories({ signal } = {}) {
   const { data } = await apiClient.get('/categories', { signal })
-  return requireList(data).filter((category) => isNamed(category, 'name'))
+  return requireList(data, (category) => isNamed(category, 'name'))
 }
 
 // Only admins can list users (GET /api/users), so only they get assignee choices.
 export async function getAssignees({ signal } = {}) {
   const { data } = await apiClient.get('/users', { signal })
-  return requireList(data)
-    .filter((user) => isNamed(user, 'fullName'))
-    .map(({ id, fullName }) => ({ id, fullName }))
+  return requireList(data, (user) => isNamed(user, 'fullName')).map(({ id, fullName }) => ({
+    id,
+    fullName,
+  }))
 }
 
 // Form values to SaveTaskRequest. Empty strings become null, and an empty assignee keeps the
