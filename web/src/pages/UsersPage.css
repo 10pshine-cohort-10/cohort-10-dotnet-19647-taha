@@ -1,0 +1,142 @@
+.users-header {
+  margin-bottom: var(--space-6);
+}
+
+.users-header h1 {
+  margin-bottom: var(--space-1);
+}
+
+.users-header__meta {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.users-notice {
+  margin: 0 0 var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--green-800);
+  background: var(--green-100);
+  border: 1px solid var(--green-200);
+  border-radius: var(--radius-control);
+}
+
+.users-notice:focus {
+  outline: none;
+}
+
+.users-error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--color-error);
+  background: var(--color-error-tint);
+  border: 1px solid var(--color-error);
+  border-radius: var(--radius-control);
+}
+
+.users-error svg {
+  flex-shrink: 0;
+}
+
+.users-error .btn {
+  margin-left: auto;
+}
+
+.users-table-wrap {
+  overflow-x: auto;
+}
+
+.users-table {
+  width: 100%;
+  min-width: 44rem;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.users-table th {
+  padding: var(--space-3);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-align: left;
+  text-transform: uppercase;
+  color: var(--color-muted);
+  border-bottom: 1px solid var(--color-text);
+}
+
+.users-table td {
+  padding: var(--space-4) var(--space-3);
+  vertical-align: middle;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.users-table tr.is-confirming td {
+  border-bottom: 0;
+}
+
+.users-table__person {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.users-table__avatar {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  font-family: var(--font-heading);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--green-800);
+  background: var(--green-100);
+  border-radius: 50%;
+}
+
+.users-table__actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.users-table__self {
+  color: var(--color-muted);
+}
+
+.users-table__delete {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-error);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.users-table__delete:hover:not(:disabled) {
+  border-color: var(--color-error);
+}
+
+.users-table__delete:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.users-table__confirm-row td {
+  padding-top: 0;
+}
+
+.users-empty {
+  padding: var(--space-6) var(--space-3);
+  color: var(--color-muted);
+}

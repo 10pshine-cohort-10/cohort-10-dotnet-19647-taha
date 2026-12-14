@@ -30,3 +30,15 @@ export async function getProfile({ signal } = {}) {
   if (!isUser(data)) throw unexpectedResponse()
   return data
 }
+
+// Admin only. Deleted (soft-deleted) users are not included.
+export async function getUsers({ signal } = {}) {
+  const { data } = await apiClient.get('/users', { signal })
+  if (!Array.isArray(data) || !data.every(isUser)) throw unexpectedResponse()
+  return data
+}
+
+// Admin only. The API refuses to delete your own account.
+export async function deleteUser(id) {
+  await apiClient.delete(`/users/${id}`)
+}
