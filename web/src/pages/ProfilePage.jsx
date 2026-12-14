@@ -5,6 +5,7 @@ import { parseApiError } from '../api/errors.js'
 import InlineConfirm from '../components/InlineConfirm.jsx'
 import Badge from '../components/ui/Badge.jsx'
 import Button from '../components/ui/Button.jsx'
+import Skeleton from '../components/ui/Skeleton.jsx'
 import useAuth from '../context/useAuth.js'
 import { getProfile } from '../features/users/usersApi.js'
 import {
@@ -78,7 +79,36 @@ export default function ProfilePage() {
     )
   }
 
-  if (loading) return null
+  if (loading) {
+    return (
+      <section className="profile" aria-busy="true">
+        <p className="visually-hidden" role="status">
+          Loading your profile
+        </p>
+        <div className="profile-identity">
+          <Skeleton width="4.5rem" height="4.5rem" className="profile-skeleton__avatar" />
+          <div className="profile-identity__text">
+            <Skeleton width="3.5rem" height="1.25rem" />
+            <Skeleton width="16rem" height="2.75rem" className="profile-skeleton__gap" />
+            <Skeleton width="12rem" height="1rem" className="profile-skeleton__gap" />
+          </div>
+        </div>
+        <div className="profile-details">
+          <Skeleton width="11rem" height="1.75rem" />
+          <dl>
+            {['Full name', 'Email', 'Role', 'Member since'].map((label) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>
+                  <Skeleton width="14rem" height="1.25rem" />
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+    )
+  }
 
   const { profile } = result
   const role = roleLabel(profile.roles)

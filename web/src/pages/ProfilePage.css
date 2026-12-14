@@ -82,6 +82,23 @@
   color: var(--color-muted);
 }
 
+.profile-skeleton__avatar {
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.profile-skeleton__gap {
+  margin-top: var(--space-2);
+}
+
+.profile .skeleton {
+  max-width: 100%;
+}
+
+.profile-details > .skeleton {
+  margin-bottom: var(--space-4);
+}
+
 .profile-error {
   display: flex;
   align-items: center;

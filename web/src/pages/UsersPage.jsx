@@ -4,12 +4,15 @@ import { parseApiError } from '../api/errors.js'
 import InlineConfirm from '../components/InlineConfirm.jsx'
 import Badge from '../components/ui/Badge.jsx'
 import Button from '../components/ui/Button.jsx'
+import Skeleton from '../components/ui/Skeleton.jsx'
 import useAuth from '../context/useAuth.js'
 import { deleteUser, getUsers } from '../features/users/usersApi.js'
 import { formatMemberSince, initialOf, roleLabel } from '../features/users/userFormat.js'
 import './UsersPage.css'
 
 const COLUMNS = 5
+const SKELETON_ROWS = 4
+const skeletonWidths = ['10rem', '13rem', '3.5rem', '7rem', '4rem']
 
 export default function UsersPage() {
   const { user: currentUser } = useAuth()
@@ -115,9 +118,11 @@ export default function UsersPage() {
         <p className="eyebrow">Admin</p>
         <h1>Users</h1>
         <p className="users-header__meta">
-          {loading
-            ? 'Loading users'
-            : `${users.length} ${users.length === 1 ? 'person' : 'people'}`}
+          {loading ? (
+            <Skeleton width="5rem" height="1.25rem" />
+          ) : (
+            `${users.length} ${users.length === 1 ? 'person' : 'people'}`
+          )}
         </p>
       </header>
 
@@ -137,7 +142,10 @@ export default function UsersPage() {
         </div>
       ) : (
         <div className="users-table-wrap">
-          <table ref={tableRef} className="users-table">
+          <p className="visually-hidden" role="status">
+            {loading ? 'Loading users' : ''}
+          </p>
+          <table ref={tableRef} className="users-table" aria-busy={loading}>
             <thead>
               <tr>
                 <th scope="col">Name</th>
@@ -150,6 +158,17 @@ export default function UsersPage() {
               </tr>
             </thead>
             <tbody>
+              {loading
+                ? Array.from({ length: SKELETON_ROWS }, (_, row) => (
+                    <tr key={row} aria-hidden="true">
+                      {skeletonWidths.map((width, cell) => (
+                        <td key={cell}>
+                          <Skeleton width={width} height="1.25rem" />
+                        </td>
+                      ))}
+                    </tr>
+                  ))
+                : null}
               {users.map((person) => {
                 const role = roleLabel(person.roles)
                 const isSelf = person.id === currentUser?.id
