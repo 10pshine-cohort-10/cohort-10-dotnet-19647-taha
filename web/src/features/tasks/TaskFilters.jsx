@@ -11,7 +11,8 @@ const SEARCH_DELAY_MS = 300
 export default function TaskFilters({ filters, categories, onChange, onClear }) {
   const [searchText, setSearchText] = useState(filters.search)
   const [syncedSearch, setSyncedSearch] = useState(filters.search)
-  const hasFilters = Object.values(filters).some(Boolean)
+  // A search still waiting for its debounce counts too, so Clear filters can cancel it.
+  const hasFilters = Object.values(filters).some(Boolean) || searchText.trim() !== ''
 
   // Follow the URL when the search changes from outside the box (Clear filters, back button).
   if (filters.search !== syncedSearch) {
@@ -25,6 +26,12 @@ export default function TaskFilters({ filters, categories, onChange, onClear }) 
     const timer = setTimeout(() => onChange('search', searchText.trim()), SEARCH_DELAY_MS)
     return () => clearTimeout(timer)
   }, [searchText, filters.search, onChange])
+
+  function handleClear() {
+    // Emptying the draft stops its pending search, so it can't come back after the clear.
+    setSearchText('')
+    onClear()
+  }
 
   return (
     <div className="task-filters">
@@ -87,7 +94,7 @@ export default function TaskFilters({ filters, categories, onChange, onClear }) 
           ))}
         </Select>
 
-        <Button variant="ghost" disabled={!hasFilters} onClick={onClear}>
+        <Button variant="ghost" disabled={!hasFilters} onClick={handleClear}>
           Clear filters
         </Button>
       </div>
