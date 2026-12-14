@@ -1,4 +1,9 @@
-import { ArrowLeftIcon, PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react'
+import {
+  ArrowLeftIcon,
+  PencilSimpleIcon,
+  TrashIcon,
+  WarningCircleIcon,
+} from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { parseApiError } from '../api/errors.js'
@@ -7,8 +12,14 @@ import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
 import Skeleton from '../components/ui/Skeleton.jsx'
 import useAuth from '../context/useAuth.js'
 import StatusBadge from '../features/tasks/StatusBadge.jsx'
-import { assigneeLabel, formatDate, priorityLabel } from '../features/tasks/taskOptions.js'
+import {
+  assigneeLabel,
+  formatDate,
+  parseDate,
+  priorityLabel,
+} from '../features/tasks/taskOptions.js'
 import { deleteTask, getTask } from '../features/tasks/tasksApi.js'
+import useMountedRef from '../hooks/useMountedRef.js'
 import './TaskListPage.css'
 import './TaskDetailPage.css'
 
@@ -16,10 +27,11 @@ const DAY = 24 * 60 * 60 * 1000
 
 // "Due today", "Due in 3 days", "2 days overdue". Completed tasks get no hint.
 function dueHint(task) {
-  if (!task.dueDate || task.status === 'Completed') return null
+  const due = parseDate(task.dueDate)
+  if (!due || task.status === 'Completed') return null
+  due.setHours(0, 0, 0, 0)
   const today = new Date()
   today.setHours(0, 0, 0, 0)
-  const due = new Date(`${task.dueDate.slice(0, 10)}T00:00:00`)
   const days = Math.round((due - today) / DAY)
   if (days === 0) return { text: 'Due today', overdue: false }
   if (days > 0) return { text: `Due in ${days} ${days === 1 ? 'day' : 'days'}`, overdue: false }
@@ -29,9 +41,15 @@ function dueHint(task) {
 
 export default function TaskDetailPage() {
   const { id } = useParams()
+  // A new id mounts a fresh page: no dialog, delete error or result carries over from another task.
+  return <TaskDetail key={id} id={id} />
+}
+
+function TaskDetail({ id }) {
   const navigate = useNavigate()
+  const mountedRef = useMountedRef()
   const { isAdmin, user } = useAuth()
-  const [result, setResult] = useState({ id: null, task: null, error: null })
+  const [result, setResult] = useState({ status: 'loading' })
   const [confirming, setConfirming] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState('')
@@ -39,20 +57,20 @@ export default function TaskDetailPage() {
   useEffect(() => {
     const controller = new AbortController()
     getTask(id, { signal: controller.signal })
-      .then((task) => setResult({ id, task, error: null }))
+      .then((task) => setResult({ status: 'ready', task }))
       .catch((error) => {
         if (controller.signal.aborted) return
         const message =
           error.response?.status === 404
             ? 'This task does not exist, or you do not have access to it.'
             : parseApiError(error, [], 'We could not load this task. Try again.').message
-        setResult({ id, task: null, error: message })
+        setResult({ status: 'error', message })
       })
     return () => controller.abort()
   }, [id])
 
-  const loading = result.id !== id
-  const { task, error } = result
+  const loading = result.status === 'loading'
+  const task = result.status === 'ready' ? result.task : null
   const hint = task ? dueHint(task) : null
   // Mirrors the API: admins delete anything, everyone else only tasks they created.
   const canDelete = Boolean(task) && (isAdmin || task.createdById === user?.id)
@@ -63,12 +81,15 @@ export default function TaskDetailPage() {
   }
 
   async function handleDelete() {
+    if (deleting) return
     setDeleting(true)
     setDeleteError('')
     try {
       await deleteTask(id)
-      navigate('/tasks', { replace: true })
+      // Someone who left this task while it was deleting stays where they went.
+      if (mountedRef.current) navigate('/tasks', { replace: true })
     } catch (error) {
+      if (!mountedRef.current) return
       setDeleteError(parseApiError(error, [], 'We could not delete the task. Try again.').message)
       setDeleting(false)
     }
@@ -107,13 +128,13 @@ export default function TaskDetailPage() {
         </div>
       )}
 
-      {!loading && error && (
+      {result.status === 'error' && (
         <div className="list-error" role="alert">
-          <p>{error}</p>
+          <p>{result.message}</p>
         </div>
       )}
 
-      {!loading && task && (
+      {task && (
         <>
           <header className="task-header">
             <div>
@@ -137,6 +158,14 @@ export default function TaskDetailPage() {
               )}
             </div>
           </header>
+
+          {/* Shown here when the dialog was closed before the delete failed. */}
+          {deleteError && !confirming && (
+            <p className="form-error task-detail__error" role="alert">
+              <WarningCircleIcon size={16} weight="bold" aria-hidden="true" />
+              {deleteError}
+            </p>
+          )}
 
           <div className="task-detail">
             <div className="task-detail__panel">

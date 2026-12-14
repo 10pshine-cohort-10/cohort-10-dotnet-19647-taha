@@ -26,9 +26,14 @@ export default function ConfirmDialog({
     if (!open && dialog.open) dialog.close()
   }, [open])
 
+  // Escape asks to close. While the action runs the request is refused, but a browser may still
+  // close the dialog (Chrome does on a second Escape), so handleClose keeps the parent in step.
   function handleCancel(event) {
-    event.preventDefault()
-    if (!busy) onCancel?.()
+    if (busy) event.preventDefault()
+  }
+
+  function handleClose() {
+    if (open) onCancel?.()
   }
 
   return (
@@ -38,6 +43,7 @@ export default function ConfirmDialog({
       aria-labelledby={titleId}
       aria-describedby={bodyId}
       onCancel={handleCancel}
+      onClose={handleClose}
     >
       <h2 id={titleId} className="confirm-dialog__title">
         {title}

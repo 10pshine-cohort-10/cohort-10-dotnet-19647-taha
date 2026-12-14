@@ -78,6 +78,10 @@
   color: var(--color-error);
 }
 
+.task-detail__error {
+  margin-bottom: var(--space-5);
+}
+
 .task-detail__actions {
   display: flex;
   gap: var(--space-3);

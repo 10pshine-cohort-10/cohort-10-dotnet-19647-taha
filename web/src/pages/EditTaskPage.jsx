@@ -5,25 +5,32 @@ import Skeleton from '../components/ui/Skeleton.jsx'
 import TaskForm from '../features/tasks/TaskForm.jsx'
 import { assigneeLabel } from '../features/tasks/taskOptions.js'
 import { getTask, toFormValues, updateTask } from '../features/tasks/tasksApi.js'
+import useMountedRef from '../hooks/useMountedRef.js'
 import './TaskListPage.css'
 
 export default function EditTaskPage() {
   const { id } = useParams()
+  // A new id mounts a fresh editor, so the form can never start from a task loaded for another id.
+  return <EditTask key={id} id={id} />
+}
+
+function EditTask({ id }) {
   const navigate = useNavigate()
-  const [result, setResult] = useState({ id: null, task: null, error: null })
+  const mountedRef = useMountedRef()
+  const [result, setResult] = useState({ status: 'loading' })
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
     getTask(id, { signal: controller.signal })
-      .then((task) => setResult({ id, task, error: null }))
+      .then((task) => setResult({ status: 'ready', task }))
       .catch((error) => {
         if (controller.signal.aborted) return
         const message =
           error.response?.status === 404
             ? 'This task does not exist, or you do not have access to it.'
             : parseApiError(error, [], 'We could not load this task. Try again.').message
-        setResult({ id, task: null, error: message })
+        setResult({ status: 'error', message })
       })
     return () => controller.abort()
   }, [id])
@@ -32,14 +39,15 @@ export default function EditTaskPage() {
     setSubmitting(true)
     try {
       await updateTask(id, values)
-      navigate(`/tasks/${id}`)
+      // Someone who left the page while saving stays where they went.
+      if (mountedRef.current) navigate(`/tasks/${id}`)
     } finally {
-      setSubmitting(false)
+      if (mountedRef.current) setSubmitting(false)
     }
   }
 
-  const loading = result.id !== id
-  const { task, error } = result
+  const loading = result.status === 'loading'
+  const task = result.status === 'ready' ? result.task : null
 
   return (
     <section>
@@ -64,14 +72,14 @@ export default function EditTaskPage() {
         </div>
       )}
 
-      {!loading && error && (
+      {result.status === 'error' && (
         <div className="list-error" role="alert">
-          <p>{error}</p>
+          <p>{result.message}</p>
           <Link to="/tasks">Back to tasks</Link>
         </div>
       )}
 
-      {!loading && task && (
+      {task && (
         <TaskForm
           mode="edit"
           initialValues={toFormValues(task)}
