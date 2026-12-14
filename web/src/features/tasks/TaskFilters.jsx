@@ -15,10 +15,17 @@ export default function TaskFilters({ filters, categories, onChange, onClear }) 
   const hasFilters = Object.values(filters).some(Boolean) || searchText.trim() !== ''
 
   // Follow the URL when the search changes from outside the box (Clear filters, back button).
+  // The box's own debounced search comes back trimmed, so then it keeps what was typed, such as
+  // a space before the next word.
   if (filters.search !== syncedSearch) {
     setSyncedSearch(filters.search)
-    setSearchText(filters.search)
+    if (filters.search !== searchText.trim()) setSearchText(filters.search)
   }
+
+  // A category from the URL that is not in the list (not loaded, failed or deleted) still shows
+  // as selected, so the select never reads "Any category" while the list is filtered.
+  const categoryListed =
+    !filters.categoryId || categories.some(({ id }) => id === filters.categoryId)
 
   // Wait until typing pauses before searching, so the API isn't called on every key.
   useEffect(() => {
@@ -87,6 +94,7 @@ export default function TaskFilters({ filters, categories, onChange, onClear }) 
           onChange={(event) => onChange('categoryId', event.target.value)}
         >
           <option value="">Any category</option>
+          {!categoryListed && <option value={filters.categoryId}>Selected category</option>}
           {categories.map(({ id, name }) => (
             <option key={id} value={id}>
               {name}
