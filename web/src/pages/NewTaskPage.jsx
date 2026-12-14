@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
+import { keepListState, taskListPath } from '../features/tasks/listLocation.js'
 import TaskForm from '../features/tasks/TaskForm.jsx'
 import { createTask } from '../features/tasks/tasksApi.js'
 import useMountedRef from '../hooks/useMountedRef.js'
@@ -7,6 +8,8 @@ import './TaskListPage.css'
 
 export default function NewTaskPage() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const listPath = taskListPath(location.state)
   const mountedRef = useMountedRef()
   const [submitting, setSubmitting] = useState(false)
 
@@ -16,7 +19,11 @@ export default function NewTaskPage() {
       const task = await createTask(values)
       // Someone who left the page while saving stays where they went.
       if (mountedRef.current) {
-        navigate(typeof task?.id === 'string' ? `/tasks/${task.id}` : '/tasks')
+        if (typeof task?.id === 'string') {
+          navigate(`/tasks/${task.id}`, { state: keepListState(location.state) })
+        } else {
+          navigate(listPath)
+        }
       }
     } finally {
       if (mountedRef.current) setSubmitting(false)
@@ -39,7 +46,7 @@ export default function NewTaskPage() {
         submitLabel="Create task"
         submitting={submitting}
         onSubmit={handleSubmit}
-        onCancel={() => navigate('/tasks')}
+        onCancel={() => navigate(listPath)}
       />
     </section>
   )

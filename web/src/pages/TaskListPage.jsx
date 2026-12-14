@@ -7,6 +7,7 @@ import Skeleton from '../components/ui/Skeleton.jsx'
 import useAuth from '../context/useAuth.js'
 import StatusBadge from '../features/tasks/StatusBadge.jsx'
 import TaskFilters from '../features/tasks/TaskFilters.jsx'
+import { listStateFor } from '../features/tasks/listLocation.js'
 import { getCategories, getTasks } from '../features/tasks/tasksApi.js'
 import {
   assigneeLabel,
@@ -24,6 +25,12 @@ const skeletonWidths = ['70%', '5rem', '6rem', '3.5rem', '5.5rem', '4.5rem']
 
 const FILTER_NAMES = ['status', 'priority', 'categoryId', 'search']
 
+// TaskQuery's limits. URL values outside them are ignored, so the API is never sent a request it
+// rejects with 400.
+const MAX_PAGE = 10000
+const MAX_SEARCH_LENGTH = 100
+const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 function pick(value, options) {
   return options.some((option) => option.value === value) ? value : ''
 }
@@ -33,14 +40,20 @@ function readFilters(searchParams) {
   return {
     status: pick(searchParams.get('status'), TASK_STATUSES),
     priority: pick(searchParams.get('priority'), PRIORITIES),
-    categoryId: searchParams.get('categoryId') ?? '',
-    search: searchParams.get('search') ?? '',
+    categoryId: GUID.test(searchParams.get('categoryId') ?? '')
+      ? searchParams.get('categoryId')
+      : '',
+    search: (searchParams.get('search') ?? '').slice(0, MAX_SEARCH_LENGTH),
   }
 }
 
 function readQuery(searchParams) {
   const page = Number(searchParams.get('page'))
-  return { ...readFilters(searchParams), page: page > 0 ? page : 1, pageSize: PAGE_SIZE }
+  return {
+    ...readFilters(searchParams),
+    page: Number.isInteger(page) && page >= 1 ? Math.min(page, MAX_PAGE) : 1,
+    pageSize: PAGE_SIZE,
+  }
 }
 
 export default function TaskListPage() {
@@ -80,10 +93,27 @@ export default function TaskListPage() {
     return () => controller.abort()
   }, [queryString, requestKey])
 
-  const loading = result.key !== requestKey
-  const tasks = loading ? [] : (result.data?.items ?? [])
-  const totalCount = loading ? 0 : (result.data?.totalCount ?? 0)
+  const settled = result.key === requestKey
+  const totalCount = settled ? (result.data?.totalCount ?? 0) : 0
   const totalPages = Math.max(Math.ceil(totalCount / PAGE_SIZE), 1)
+  // A page past the end (its last task was deleted, or an old link) shows as loading while it
+  // moves to the last page, instead of saying there are no tasks.
+  const pastLastPage = settled && !result.error && totalCount > 0 && query.page > totalPages
+  const loading = !settled || pastLastPage
+  const tasks = loading ? [] : (result.data?.items ?? [])
+  const listState = listStateFor(queryString)
+
+  useEffect(() => {
+    if (!pastLastPage) return
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        next.set('page', String(totalPages))
+        return next
+      },
+      { replace: true },
+    )
+  }, [pastLastPage, totalPages, setSearchParams])
 
   const updateFilter = useCallback(
     (name, value) => {
@@ -132,7 +162,7 @@ export default function TaskListPage() {
             )}
           </p>
         </div>
-        <Link to="/tasks/new" className="btn btn--primary">
+        <Link to="/tasks/new" state={listState} className="btn btn--primary">
           <PlusIcon size={18} aria-hidden="true" />
           New task
         </Link>
@@ -184,7 +214,9 @@ export default function TaskListPage() {
               {tasks.map((task) => (
                 <tr key={task.id}>
                   <td className="task-table__title">
-                    <Link to={`/tasks/${task.id}`}>{task.title}</Link>
+                    <Link to={`/tasks/${task.id}`} state={listState}>
+                      {task.title}
+                    </Link>
                   </td>
                   <td>{task.categoryName ?? 'No category'}</td>
                   <td>{assigneeLabel(task)}</td>
@@ -220,7 +252,7 @@ export default function TaskListPage() {
                 <>
                   <h2>No tasks yet</h2>
                   <p>Tasks you create or that are assigned to you appear here.</p>
-                  <Link to="/tasks/new" className="btn btn--primary">
+                  <Link to="/tasks/new" state={listState} className="btn btn--primary">
                     Create your first task
                   </Link>
                 </>

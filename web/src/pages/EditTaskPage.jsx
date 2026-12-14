@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { parseApiError } from '../api/errors.js'
 import Skeleton from '../components/ui/Skeleton.jsx'
+import { keepListState, taskListPath } from '../features/tasks/listLocation.js'
 import TaskForm from '../features/tasks/TaskForm.jsx'
 import { assigneeLabel } from '../features/tasks/taskOptions.js'
 import { getTask, toFormValues, updateTask } from '../features/tasks/tasksApi.js'
@@ -16,6 +17,8 @@ export default function EditTaskPage() {
 
 function EditTask({ id }) {
   const navigate = useNavigate()
+  const location = useLocation()
+  const listState = keepListState(location.state)
   const mountedRef = useMountedRef()
   const [result, setResult] = useState({ status: 'loading' })
   const [submitting, setSubmitting] = useState(false)
@@ -40,7 +43,7 @@ function EditTask({ id }) {
     try {
       await updateTask(id, values)
       // Someone who left the page while saving stays where they went.
-      if (mountedRef.current) navigate(`/tasks/${id}`)
+      if (mountedRef.current) navigate(`/tasks/${id}`, { state: listState })
     } finally {
       if (mountedRef.current) setSubmitting(false)
     }
@@ -75,7 +78,7 @@ function EditTask({ id }) {
       {result.status === 'error' && (
         <div className="list-error" role="alert">
           <p>{result.message}</p>
-          <Link to="/tasks">Back to tasks</Link>
+          <Link to={taskListPath(location.state)}>Back to tasks</Link>
         </div>
       )}
 
@@ -96,7 +99,7 @@ function EditTask({ id }) {
           submitLabel="Save changes"
           submitting={submitting}
           onSubmit={handleSubmit}
-          onCancel={() => navigate(`/tasks/${id}`)}
+          onCancel={() => navigate(`/tasks/${id}`, { state: listState })}
         />
       )}
     </section>

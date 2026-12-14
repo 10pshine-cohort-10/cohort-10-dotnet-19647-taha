@@ -5,12 +5,13 @@ import {
   WarningCircleIcon,
 } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { parseApiError } from '../api/errors.js'
 import Button from '../components/ui/Button.jsx'
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx'
 import Skeleton from '../components/ui/Skeleton.jsx'
 import useAuth from '../context/useAuth.js'
+import { keepListState, taskListPath } from '../features/tasks/listLocation.js'
 import StatusBadge from '../features/tasks/StatusBadge.jsx'
 import {
   assigneeLabel,
@@ -47,6 +48,8 @@ export default function TaskDetailPage() {
 
 function TaskDetail({ id }) {
   const navigate = useNavigate()
+  const location = useLocation()
+  const listPath = taskListPath(location.state)
   const mountedRef = useMountedRef()
   const { isAdmin, user } = useAuth()
   const [result, setResult] = useState({ status: 'loading' })
@@ -87,7 +90,7 @@ function TaskDetail({ id }) {
     try {
       await deleteTask(id)
       // Someone who left this task while it was deleting stays where they went.
-      if (mountedRef.current) navigate('/tasks', { replace: true })
+      if (mountedRef.current) navigate(listPath, { replace: true })
     } catch (error) {
       if (!mountedRef.current) return
       setDeleteError(parseApiError(error, [], 'We could not delete the task. Try again.').message)
@@ -97,7 +100,7 @@ function TaskDetail({ id }) {
 
   return (
     <section>
-      <Link to="/tasks" className="task-detail__back">
+      <Link to={listPath} className="task-detail__back">
         <ArrowLeftIcon size={14} weight="bold" aria-hidden="true" />
         All tasks
       </Link>
@@ -146,7 +149,11 @@ function TaskDetail({ id }) {
               </p>
             </div>
             <div className="task-detail__actions">
-              <Link to={`/tasks/${task.id}/edit`} className="btn btn--secondary">
+              <Link
+                to={`/tasks/${task.id}/edit`}
+                state={keepListState(location.state)}
+                className="btn btn--secondary"
+              >
                 <PencilSimpleIcon size={16} aria-hidden="true" />
                 Edit
               </Link>
