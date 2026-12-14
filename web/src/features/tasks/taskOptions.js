@@ -30,17 +30,39 @@ const dateFormat = new Intl.DateTimeFormat(undefined, {
   year: 'numeric',
 })
 
+const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/
+
 // Accepts the API's "2026-12-02T00:00:00" and a date input's "2026-12-02", both as local dates.
+// Returns null for anything that isn't a real date, such as "2026-02-30" or a five-digit year.
+export function parseDate(value) {
+  if (typeof value !== 'string' || !value) return null
+
+  const dateOnly = DATE_ONLY.exec(value)
+  if (dateOnly) {
+    const [year, month, day] = dateOnly.slice(1).map(Number)
+    const date = new Date(2000, 0, 1)
+    // setFullYear keeps years below 100 as written; new Date(50, 0, 1) would mean 1950.
+    date.setFullYear(year, month - 1, day)
+    const matches =
+      date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
+    return year >= 1 && matches ? date : null
+  }
+
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
 export function formatDate(value) {
-  if (!value) return null
-  return dateFormat.format(new Date(value.length === 10 ? `${value}T00:00:00` : value))
+  const date = parseDate(value)
+  return date ? dateFormat.format(date) : null
 }
 
 export function isOverdue(task) {
-  if (!task.dueDate || task.status === 'Completed') return false
+  const due = parseDate(task.dueDate)
+  if (!due || task.status === 'Completed') return false
   const today = new Date()
   today.setHours(0, 0, 0, 0)
-  return new Date(task.dueDate) < today
+  return due < today
 }
 
 export const emptyTask = {

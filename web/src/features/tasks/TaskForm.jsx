@@ -1,6 +1,6 @@
 import { WarningCircleIcon } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
-import { parseApiError } from '../../api/errors.js'
+import { FIELD_ERRORS_MESSAGE, parseApiError } from '../../api/errors.js'
 import Button from '../../components/ui/Button.jsx'
 import Input from '../../components/ui/Input.jsx'
 import Select from '../../components/ui/Select.jsx'
@@ -18,8 +18,27 @@ const priorityHints = {
   Low: 'Do it when there is time.',
 }
 
-// currentAssignee: { id, name } of a task being edited, so it stays selectable for non-admins.
+// Largest value a date input should accept; longer years are not real dates for the API.
+const MAX_DUE_DATE = '9999-12-31'
+
+function initialAssignee(mode, initialValues, user) {
+  // Only a new task defaults to the signed-in user. An edit keeps the task's assignee,
+  // including none, until the field is changed.
+  if (mode === 'edit') return initialValues.assignedToId
+  return initialValues.assignedToId || user?.id || ''
+}
+
+function assigneeHint({ isAdmin, assigneeLocked, assigneesFailed }) {
+  if (assigneeLocked) return 'Only an admin can reassign a task whose assignee was deleted.'
+  if (!isAdmin) return 'Only admins can assign tasks to other people.'
+  if (assigneesFailed) return 'The list of people could not be loaded. Reload to try again.'
+  return undefined
+}
+
+// mode: 'create' or 'edit'.
+// currentAssignee: { id, name, deleted } of the task being edited, so it stays selectable.
 export default function TaskForm({
+  mode = 'create',
   initialValues = emptyTask,
   currentAssignee = null,
   submitLabel,
@@ -28,30 +47,38 @@ export default function TaskForm({
   onCancel,
 }) {
   const { isAdmin, user } = useAuth()
-  // "Me" is the signed-in user's id, so an admin can take back a task assigned to someone else.
   const [values, setValues] = useState(() => ({
     ...initialValues,
-    assignedToId: initialValues.assignedToId || user?.id || '',
+    assignedToId: initialAssignee(mode, initialValues, user),
   }))
   const [categories, setCategories] = useState([])
+  const [categoriesFailed, setCategoriesFailed] = useState(false)
   const [assignees, setAssignees] = useState([])
+  const [assigneesFailed, setAssigneesFailed] = useState(false)
   const [errors, setErrors] = useState({})
-  const [formError, setFormError] = useState('')
+  // { message, fieldBased } from the last failed save; fieldBased means it points at field errors.
+  const [submitError, setSubmitError] = useState(null)
 
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
     getCategories({ signal })
       .then(setCategories)
-      .catch(() => {})
+      .catch(() => {
+        if (!signal.aborted) setCategoriesFailed(true)
+      })
     if (isAdmin) {
       getAssignees({ signal })
         .then(setAssignees)
-        .catch(() => {})
+        .catch(() => {
+          if (!signal.aborted) setAssigneesFailed(true)
+        })
     }
     return () => controller.abort()
   }, [isAdmin])
 
+  const keepsUnassigned = mode === 'edit' && initialValues.assignedToId === ''
+  const assigneeLocked = !isAdmin && Boolean(currentAssignee?.deleted)
   const assigneeOptions = assignees.filter(({ id }) => id !== user?.id)
   if (
     currentAssignee &&
@@ -60,6 +87,7 @@ export default function TaskForm({
   ) {
     assigneeOptions.push({ id: currentAssignee.id, fullName: currentAssignee.name })
   }
+  const assigneeChoices = assigneeOptions.length + (keepsUnassigned ? 2 : 1)
 
   function handleChange(event) {
     const { name, value } = event.target
@@ -69,15 +97,14 @@ export default function TaskForm({
 
   async function handleSubmit(event) {
     event.preventDefault()
+    if (submitting) return
+
     const clientErrors = validateTask(values)
     setErrors(clientErrors)
-    if (hasErrors(clientErrors)) {
-      setFormError('')
-      return
-    }
+    setSubmitError(null)
+    if (hasErrors(clientErrors)) return
 
     try {
-      setFormError('')
       await onSubmit?.(values)
     } catch (error) {
       const { message, fieldErrors } = parseApiError(
@@ -86,15 +113,23 @@ export default function TaskForm({
         'We could not save the task. Try again.',
       )
       setErrors(fieldErrors)
-      setFormError(message)
+      setSubmitError({ message, fieldBased: hasErrors(fieldErrors) })
     }
   }
 
+  // Once every highlighted field is corrected, the pointer to them goes too; other messages stay.
+  const formError =
+    submitError?.fieldBased && !hasErrors(errors)
+      ? submitError.message.replace(FIELD_ERRORS_MESSAGE, '').trim()
+      : (submitError?.message ?? '')
+
   const categoryName = categories.find(({ id }) => id === values.categoryId)?.name
-  const assigneeName =
-    values.assignedToId === user?.id
-      ? user?.fullName
-      : assigneeOptions.find(({ id }) => id === values.assignedToId)?.fullName
+  let assigneeName = assigneeOptions.find(({ id }) => id === values.assignedToId)?.fullName
+  if (values.assignedToId === user?.id) assigneeName = user?.fullName
+  if (values.assignedToId === '') assigneeName = 'Unassigned'
+  const dueText = values.dueDate
+    ? (formatDate(values.dueDate) ?? 'Not a valid date')
+    : 'No due date'
 
   return (
     <div className="task-form-layout">
@@ -147,9 +182,10 @@ export default function TaskForm({
               value={values.assignedToId}
               onChange={handleChange}
               error={errors.assignedToId}
-              disabled={!isAdmin && assigneeOptions.length === 0}
-              hint={isAdmin ? undefined : 'Only admins can assign tasks to other people.'}
+              disabled={assigneeLocked || (!isAdmin && assigneeChoices < 2)}
+              hint={assigneeHint({ isAdmin, assigneeLocked, assigneesFailed })}
             >
+              {keepsUnassigned && <option value="">Unassigned</option>}
               <option value={user?.id ?? ''}>Me ({user?.fullName})</option>
               {assigneeOptions.map(({ id, fullName }) => (
                 <option key={id} value={id}>
@@ -163,6 +199,11 @@ export default function TaskForm({
               value={values.categoryId}
               onChange={handleChange}
               error={errors.categoryId}
+              hint={
+                categoriesFailed
+                  ? 'Categories could not be loaded. Reload to try again.'
+                  : undefined
+              }
             >
               <option value="">No category</option>
               {categories.map(({ id, name }) => (
@@ -176,6 +217,7 @@ export default function TaskForm({
               name="dueDate"
               type="date"
               required
+              max={MAX_DUE_DATE}
               value={values.dueDate}
               onChange={handleChange}
               error={errors.dueDate}
@@ -247,11 +289,11 @@ export default function TaskForm({
         <dl className="task-preview__meta">
           <div>
             <dt>Assignee</dt>
-            <dd>{assigneeName ?? 'Unassigned'}</dd>
+            <dd>{assigneeName ?? currentAssignee?.name ?? 'Unassigned'}</dd>
           </div>
           <div>
             <dt>Due</dt>
-            <dd>{formatDate(values.dueDate) ?? 'No due date'}</dd>
+            <dd>{dueText}</dd>
           </div>
         </dl>
       </aside>

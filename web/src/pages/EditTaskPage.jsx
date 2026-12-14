@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { parseApiError } from '../api/errors.js'
 import Skeleton from '../components/ui/Skeleton.jsx'
 import TaskForm from '../features/tasks/TaskForm.jsx'
+import { assigneeLabel } from '../features/tasks/taskOptions.js'
 import { getTask, toFormValues, updateTask } from '../features/tasks/tasksApi.js'
 import './TaskListPage.css'
 
@@ -72,9 +73,17 @@ export default function EditTaskPage() {
 
       {!loading && task && (
         <TaskForm
+          mode="edit"
           initialValues={toFormValues(task)}
           currentAssignee={
-            task.assignedToId ? { id: task.assignedToId, name: task.assignedToName } : null
+            task.assignedToId
+              ? {
+                  id: task.assignedToId,
+                  name: assigneeLabel(task),
+                  // The API returns no name for an assignee whose account was deleted.
+                  deleted: !task.assignedToName,
+                }
+              : null
           }
           submitLabel="Save changes"
           submitting={submitting}
