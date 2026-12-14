@@ -78,6 +78,8 @@ export default function TaskForm({
   }, [isAdmin])
 
   const keepsUnassigned = mode === 'edit' && initialValues.assignedToId === ''
+  // New tasks need a due date; an edited task that never had one may stay without.
+  const requireDueDate = mode === 'create' || initialValues.dueDate !== ''
   const assigneeLocked = !isAdmin && Boolean(currentAssignee?.deleted)
   const assigneeOptions = assignees.filter(({ id }) => id !== user?.id)
   if (
@@ -99,7 +101,7 @@ export default function TaskForm({
     event.preventDefault()
     if (submitting) return
 
-    const clientErrors = validateTask(values)
+    const clientErrors = validateTask(values, { requireDueDate })
     setErrors(clientErrors)
     setSubmitError(null)
     if (hasErrors(clientErrors)) return
@@ -216,7 +218,7 @@ export default function TaskForm({
               label="Due date"
               name="dueDate"
               type="date"
-              required
+              required={requireDueDate}
               max={MAX_DUE_DATE}
               value={values.dueDate}
               onChange={handleChange}
