@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router'
+import AdminRoute from './components/AdminRoute.jsx'
 import GuestRoute from './components/GuestRoute.jsx'
 import Layout from './components/Layout.jsx'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
@@ -10,6 +11,7 @@ import ProfilePage from './pages/ProfilePage.jsx'
 import SignupPage from './pages/SignupPage.jsx'
 import TaskDetailPage from './pages/TaskDetailPage.jsx'
 import TaskListPage from './pages/TaskListPage.jsx'
+import UsersPage from './pages/UsersPage.jsx'
 
 export default function App() {
   return (
@@ -25,6 +27,9 @@ export default function App() {
           <Route path="tasks/new" element={<NewTaskPage />} />
           <Route path="tasks/:id" element={<TaskDetailPage />} />
           <Route path="profile" element={<ProfilePage />} />
+          <Route element={<AdminRoute />}>
+            <Route path="users" element={<UsersPage />} />
+          </Route>
         </Route>
       </Route>
       <Route path="*" element={<NotFoundPage />} />
