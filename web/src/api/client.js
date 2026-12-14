@@ -1,9 +1,6 @@
 import axios from 'axios'
 import { clearSession, getToken } from './session.js'
 
-// Pages a signed-out user may stay on after a 401.
-const GUEST_PATHS = ['/login', '/signup']
-
 function sentToken(config) {
   const header = config?.headers?.Authorization
   return typeof header === 'string' && header.startsWith('Bearer ') ? header.slice(7) : null
@@ -25,15 +22,13 @@ apiClient.interceptors.request.use((config) => {
 
 apiClient.interceptors.response.use(
   (response) => response,
-  async (error) => {
+  (error) => {
     if (error.response?.status === 401) {
-      // Only the session that sent this request is signed out; a newer sign-in stays.
-      // Storage is cleared before the page unloads.
+      // Only the session that sent this request is signed out; a newer sign-in stays. Clearing
+      // this tab's session signs the UI out at once (see onSignedOut), and the sign-in page then
+      // returns the user here. Removing it from storage carries on in the background.
       const token = sentToken(error.config)
-      const signedOut = token ? await clearSession(token) : getToken() === null
-      if (signedOut && !GUEST_PATHS.includes(window.location.pathname)) {
-        window.location.assign('/login')
-      }
+      if (token) clearSession(token)
     }
 
     const problem = error.response?.data

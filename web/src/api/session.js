@@ -16,6 +16,13 @@ let cachedSession = null
 let restorePromise = null
 // Sessions this tab saved or restored, by token, so a 401 can sign out an older one by its id.
 const knownSessions = new Map()
+// Called when this tab's session is cleared outside React (a 401), so the UI signs out at once.
+const signOutListeners = new Set()
+
+export function onSignedOut(listener) {
+  signOutListeners.add(listener)
+  return () => signOutListeners.delete(listener)
+}
 
 function isNonEmptyString(value) {
   return typeof value === 'string' && value.trim().length > 0
@@ -214,6 +221,8 @@ export async function clearSession(token = cachedSession?.token) {
   if (wasCurrent) cachedSession = null
   const session = knownSessions.get(token)
   if (session) markSignedOut(session)
+  // Before the storage delete, so signing out never waits for storage.
+  if (wasCurrent) signOutListeners.forEach((listener) => listener())
   await removeSignedOutSession(token, session)
   return wasCurrent
 }

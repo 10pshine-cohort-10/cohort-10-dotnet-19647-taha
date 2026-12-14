@@ -7,12 +7,8 @@ import Button from '../components/ui/Button.jsx'
 import Input from '../components/ui/Input.jsx'
 import useAuth from '../context/useAuth.js'
 import { login as loginRequest } from '../features/auth/authApi.js'
+import { getRedirectPath } from '../features/auth/redirect.js'
 import { hasErrors, validateLogin } from '../features/auth/validation.js'
-
-function getRedirectPath(from) {
-  if (!from?.pathname || from.pathname === '/login' || from.pathname === '/signup') return '/'
-  return `${from.pathname}${from.search ?? ''}${from.hash ?? ''}`
-}
 
 export default function LoginPage() {
   const navigate = useNavigate()

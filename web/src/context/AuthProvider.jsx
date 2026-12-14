@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { clearSession, readSession, restoreSession, saveSession } from '../api/session.js'
+import {
+  clearSession,
+  onSignedOut,
+  readSession,
+  restoreSession,
+  saveSession,
+} from '../api/session.js'
 import SessionRestoring from '../components/SessionRestoring.jsx'
 import { AuthContext } from './authContext.js'
 
@@ -21,6 +27,10 @@ export default function AuthProvider({ children }) {
       active = false
     }
   }, [])
+
+  // A request rejected with 401 signed this tab out; the protected routes then send the user to
+  // sign in, remembering the page they were on.
+  useEffect(() => onSignedOut(() => setSession(null)), [])
 
   // Resolves once the session is saved; rejects if the sign-in response is incomplete.
   const login = useCallback(async (response) => {
