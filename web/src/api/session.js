@@ -1,8 +1,5 @@
 import { deleteStoredSessionIf, readStoredSession, writeStoredSession } from './sessionStore.js'
 
-// Start signed out rather than wait forever if storage never answers.
-const RESTORE_TIMEOUT_MS = 3000
-
 // This tab's session. Storage only seeds it at start-up and keeps it across reloads.
 let cachedSession = null
 let restorePromise = null
@@ -50,11 +47,9 @@ function forgetStoredSession(token) {
 }
 
 // Loads the stored session once, at start-up. Resolves to the public session or null; never rejects.
+// Storage that fails or does not answer in time means starting signed out.
 export function restoreSession() {
-  restorePromise ??= Promise.race([
-    readStoredSession(),
-    new Promise((resolve) => setTimeout(() => resolve(null), RESTORE_TIMEOUT_MS)),
-  ])
+  restorePromise ??= readStoredSession()
     .catch(() => null)
     .then((stored) => {
       if (isUsable(stored)) {
@@ -103,6 +98,7 @@ export async function saveSession(response) {
 
   cachedSession = session
   // Token and profile are stored as one record so they can never come from different sign-ins.
+  // A write that fails or times out leaves the session in memory only.
   await writeStoredSession(session).catch(ignoreStorageError)
   return toPublicSession(session)
 }

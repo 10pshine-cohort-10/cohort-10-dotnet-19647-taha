@@ -1,10 +1,14 @@
 // The session is kept in IndexedDB. Its API is asynchronous, so saving or clearing the session
 // never blocks the main thread the way localStorage does. Every function rejects when IndexedDB
-// is unavailable (some private modes); callers then keep the session in memory only.
+// is unavailable (some private modes) or does not answer in time; callers then keep the session
+// in memory only.
 const DB_NAME = 'taskify'
 const DB_VERSION = 1
 const STORE_NAME = 'auth'
 const SESSION_KEY = 'session'
+
+// How long one read, write or delete may take, including opening the database.
+const OPERATION_TIMEOUT_MS = 3000
 
 let databasePromise = null
 
@@ -40,21 +44,61 @@ function openDatabase() {
 }
 
 // Runs work(store, setResult) in one transaction and resolves once the transaction has committed.
+// Rejects if that has not happened within OPERATION_TIMEOUT_MS. A timed-out operation never takes
+// effect later: it is skipped if the database opens afterwards, and its transaction is aborted
+// (rolled back) if it had already started.
 function runTransaction(mode, work) {
-  return openDatabase().then(
-    (database) =>
-      new Promise((resolve, reject) => {
-        const transaction = database.transaction(STORE_NAME, mode)
-        let result
-        transaction.oncomplete = () => resolve(result)
-        transaction.onerror = () => reject(transaction.error)
-        transaction.onabort = () =>
-          reject(transaction.error ?? new Error('The storage transaction was aborted.'))
-        work(transaction.objectStore(STORE_NAME), (value) => {
-          result = value
-        })
-      }),
-  )
+  return new Promise((resolve, reject) => {
+    let settled = false
+    let transaction = null
+    let result
+
+    function settle(finish, value) {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      finish(value)
+    }
+
+    const timer = setTimeout(() => {
+      if (transaction) {
+        try {
+          transaction.abort()
+        } catch {
+          // Too late to abort: the transaction has committed and oncomplete will resolve.
+          return
+        }
+      }
+      settle(reject, new Error('Storage did not respond in time.'))
+    }, OPERATION_TIMEOUT_MS)
+
+    openDatabase().then(
+      (database) => {
+        // The caller has already given up, so the operation must not run now.
+        if (settled) return
+        try {
+          transaction = database.transaction(STORE_NAME, mode)
+          transaction.oncomplete = () => settle(resolve, result)
+          transaction.onerror = (event) =>
+            settle(reject, event.target?.error ?? new Error('The storage request failed.'))
+          transaction.onabort = () =>
+            settle(reject, transaction.error ?? new Error('The storage transaction was aborted.'))
+          work(transaction.objectStore(STORE_NAME), (value) => {
+            result = value
+          })
+        } catch (error) {
+          // For example, the connection was closed for a newer version in another tab.
+          try {
+            transaction?.abort()
+          } catch {
+            // Already finished.
+          }
+          settle(reject, error)
+        }
+      },
+      (error) => settle(reject, error),
+    )
+  })
 }
 
 export function readStoredSession() {
