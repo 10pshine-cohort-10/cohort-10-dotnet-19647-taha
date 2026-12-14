@@ -1,0 +1,21 @@
+.session-restoring {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  background: var(--color-bg);
+}
+
+/* Restoring usually takes a few milliseconds; the placeholder only shows if it takes longer. */
+.session-restoring__content {
+  display: grid;
+  gap: var(--space-3);
+  width: min(36rem, 90vw);
+  opacity: 0;
+  animation: session-restoring-reveal 0s linear 300ms forwards;
+}
+
+@keyframes session-restoring-reveal {
+  to {
+    opacity: 1;
+  }
+}

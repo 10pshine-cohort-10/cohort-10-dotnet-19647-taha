@@ -43,7 +43,7 @@ export default function LoginPage() {
     setSubmitting(true)
     try {
       const response = await loginRequest(values)
-      login(response)
+      await login(response)
       navigate(getRedirectPath(location.state?.from), { replace: true })
     } catch (error) {
       const { message, fieldErrors } = parseApiError(
