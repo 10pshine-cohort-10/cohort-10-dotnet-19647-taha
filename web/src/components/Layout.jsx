@@ -8,6 +8,7 @@ const links = [
   { to: '/', label: 'Overview', end: true },
   { to: '/tasks', label: 'Tasks', end: true },
   { to: '/tasks/new', label: 'New task' },
+  { to: '/users', label: 'Users', adminOnly: true },
 ]
 
 function getInitial(user) {
@@ -18,6 +19,8 @@ function getInitial(user) {
 export default function Layout() {
   const { user, isAdmin, logout } = useAuth()
   const navigate = useNavigate()
+  // Hiding the link is only for the menu; the route itself is guarded too.
+  const visibleLinks = links.filter((link) => !link.adminOnly || isAdmin)
 
   function handleLogout() {
     logout()
@@ -32,7 +35,7 @@ export default function Layout() {
             <Logo />
           </Link>
           <nav className="navbar__nav" aria-label="Main">
-            {links.map(({ to, label, end }) => (
+            {visibleLinks.map(({ to, label, end }) => (
               <NavLink key={to} to={to} end={end} className="navbar__link">
                 {label}
               </NavLink>
