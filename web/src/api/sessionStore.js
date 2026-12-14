@@ -44,9 +44,11 @@ function openDatabase() {
 }
 
 // Runs work(store, setResult) in one transaction and resolves once the transaction has committed.
-// Rejects if that has not happened within OPERATION_TIMEOUT_MS. A timed-out operation never takes
-// effect later: it is skipped if the database opens afterwards, and its transaction is aborted
-// (rolled back) if it had already started.
+// Otherwise it rejects, at the latest after OPERATION_TIMEOUT_MS, and a result that arrives later
+// is ignored. On a timeout the operation is skipped if the database has not opened yet, and its
+// transaction is aborted (rolled back) if it has. A transaction that is already committing cannot
+// be aborted, so a write or delete that timed out may still take effect: callers must treat a
+// rejection as "not confirmed", never as "did not happen".
 function runTransaction(mode, work) {
   return new Promise((resolve, reject) => {
     let settled = false
@@ -65,8 +67,7 @@ function runTransaction(mode, work) {
         try {
           transaction.abort()
         } catch {
-          // Too late to abort: the transaction has committed and oncomplete will resolve.
-          return
+          // Already committing or finished; the caller still gets its answer now.
         }
       }
       settle(reject, new Error('Storage did not respond in time.'))
