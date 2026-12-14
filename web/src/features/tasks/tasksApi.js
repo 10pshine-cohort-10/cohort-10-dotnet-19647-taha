@@ -1,4 +1,32 @@
 import apiClient from '../../api/client.js'
+import { unexpectedResponseError } from '../../api/errors.js'
+
+function isString(value) {
+  return typeof value === 'string'
+}
+
+// The fields the screens read without further checks.
+function isTask(value) {
+  return (
+    value !== null &&
+    typeof value === 'object' &&
+    isString(value.id) &&
+    isString(value.title) &&
+    isString(value.status) &&
+    isString(value.priority)
+  )
+}
+
+function isNamed(value, nameKey) {
+  return (
+    value !== null && typeof value === 'object' && isString(value.id) && isString(value[nameKey])
+  )
+}
+
+function requireList(data) {
+  if (!Array.isArray(data)) throw unexpectedResponseError()
+  return data
+}
 
 // Drops empty filters, so the API never receives status= or search=.
 function cleanParams(params) {
@@ -12,18 +40,23 @@ function cleanParams(params) {
 // Returns { items, page, pageSize, totalCount }. Users get their own tasks, admins get all.
 export async function getTasks(params = {}, { signal } = {}) {
   const { data } = await apiClient.get('/tasks', { params: cleanParams(params), signal })
-  return data
+  if (data === null || typeof data !== 'object' || !Number.isInteger(data.totalCount)) {
+    throw unexpectedResponseError()
+  }
+  return { ...data, items: requireList(data.items).filter(isTask) }
 }
 
 export async function getCategories({ signal } = {}) {
   const { data } = await apiClient.get('/categories', { signal })
-  return data
+  return requireList(data).filter((category) => isNamed(category, 'name'))
 }
 
 // Only admins can list users (GET /api/users), so only they get assignee choices.
 export async function getAssignees({ signal } = {}) {
   const { data } = await apiClient.get('/users', { signal })
-  return data.map(({ id, fullName }) => ({ id, fullName }))
+  return requireList(data)
+    .filter((user) => isNamed(user, 'fullName'))
+    .map(({ id, fullName }) => ({ id, fullName }))
 }
 
 // Form values to SaveTaskRequest. Empty strings become null, and an empty assignee keeps the
@@ -55,9 +88,11 @@ export function toFormValues(task) {
 
 export async function getTask(id, { signal } = {}) {
   const { data } = await apiClient.get(`/tasks/${id}`, { signal })
+  if (!isTask(data)) throw unexpectedResponseError()
   return data
 }
 
+// The task is already saved when this resolves, so callers must not treat an odd body as a failure.
 export async function createTask(values) {
   const { data } = await apiClient.post('/tasks', toRequest(values))
   return data
