@@ -11,6 +11,14 @@ const SESSION_KEY = 'session'
 const OPERATION_TIMEOUT_MS = 3000
 
 let databasePromise = null
+let openDatabaseConnection = null
+
+// Drops a connection that can no longer be used, so the next call opens a new one.
+function forgetDatabase(database) {
+  if (openDatabaseConnection !== database) return
+  openDatabaseConnection = null
+  databasePromise = null
+}
 
 function openDatabase() {
   if (!databasePromise) {
@@ -26,11 +34,14 @@ function openDatabase() {
       }
       request.onsuccess = () => {
         const database = request.result
+        openDatabaseConnection = database
         // A newer version opened in another tab needs this connection closed.
         database.onversionchange = () => {
           database.close()
-          databasePromise = null
+          forgetDatabase(database)
         }
+        // The browser closed it, for example because the user cleared site data.
+        database.onclose = () => forgetDatabase(database)
         resolve(database)
       }
       request.onerror = () => reject(request.error)
@@ -73,32 +84,51 @@ function runTransaction(mode, work) {
       settle(reject, new Error('Storage did not respond in time.'))
     }, OPERATION_TIMEOUT_MS)
 
-    openDatabase().then(
-      (database) => {
-        // The caller has already given up, so the operation must not run now.
-        if (settled) return
-        try {
-          transaction = database.transaction(STORE_NAME, mode)
-          transaction.oncomplete = () => settle(resolve, result)
-          transaction.onerror = (event) =>
-            settle(reject, event.target?.error ?? new Error('The storage request failed.'))
-          transaction.onabort = () =>
-            settle(reject, transaction.error ?? new Error('The storage transaction was aborted.'))
-          work(transaction.objectStore(STORE_NAME), (value) => {
-            result = value
-          })
-        } catch (error) {
-          // For example, the connection was closed for a newer version in another tab.
+    function start(reopened) {
+      openDatabase().then(
+        (database) => {
+          // The caller has already given up, so the operation must not run now.
+          if (settled) return
           try {
-            transaction?.abort()
-          } catch {
-            // Already finished.
+            transaction = database.transaction(STORE_NAME, mode)
+          } catch (error) {
+            // The cached connection was closed without an event reaching us yet: open a new one
+            // once, still within the same deadline.
+            if (error?.name === 'InvalidStateError' && !reopened) {
+              forgetDatabase(database)
+              start(true)
+            } else {
+              settle(reject, error)
+            }
+            return
           }
-          settle(reject, error)
+          run()
+        },
+        (error) => settle(reject, error),
+      )
+    }
+
+    function run() {
+      try {
+        transaction.oncomplete = () => settle(resolve, result)
+        transaction.onerror = (event) =>
+          settle(reject, event.target?.error ?? new Error('The storage request failed.'))
+        transaction.onabort = () =>
+          settle(reject, transaction.error ?? new Error('The storage transaction was aborted.'))
+        work(transaction.objectStore(STORE_NAME), (value) => {
+          result = value
+        })
+      } catch (error) {
+        try {
+          transaction.abort()
+        } catch {
+          // Already finished.
         }
-      },
-      (error) => settle(reject, error),
-    )
+        settle(reject, error)
+      }
+    }
+
+    start(false)
   })
 }
 
