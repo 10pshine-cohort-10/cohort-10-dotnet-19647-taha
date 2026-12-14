@@ -253,12 +253,20 @@ export default function TaskForm({
                   value={value}
                   checked={values.priority === value}
                   onChange={handleChange}
+                  aria-invalid={errors.priority ? true : undefined}
+                  aria-describedby={errors.priority ? 'task-priority-error' : undefined}
                 />
                 <span className="priority-choice__label">{label}</span>
                 <span className="priority-choice__hint">{priorityHints[value]}</span>
               </label>
             ))}
           </div>
+          {errors.priority && (
+            <p id="task-priority-error" className="field__error">
+              <WarningCircleIcon size={14} weight="bold" aria-hidden="true" />
+              {errors.priority}
+            </p>
+          )}
         </fieldset>
 
         {formError && (

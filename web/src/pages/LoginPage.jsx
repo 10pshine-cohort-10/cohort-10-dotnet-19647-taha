@@ -7,7 +7,7 @@ import Button from '../components/ui/Button.jsx'
 import Input from '../components/ui/Input.jsx'
 import useAuth from '../context/useAuth.js'
 import { login as loginRequest } from '../features/auth/authApi.js'
-import { getRedirectPath } from '../features/auth/redirect.js'
+import { getRedirectPath, getRedirectState } from '../features/auth/redirect.js'
 import { hasErrors, validateLogin } from '../features/auth/validation.js'
 
 export default function LoginPage() {
@@ -40,7 +40,8 @@ export default function LoginPage() {
     try {
       const response = await loginRequest(values)
       await login(response)
-      navigate(getRedirectPath(location.state?.from), { replace: true })
+      const from = location.state?.from
+      navigate(getRedirectPath(from), { replace: true, state: getRedirectState(from) })
     } catch (error) {
       const { message, fieldErrors } = parseApiError(
         error,

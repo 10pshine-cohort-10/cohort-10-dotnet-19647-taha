@@ -95,7 +95,8 @@ export default function TaskListPage() {
 
   const settled = result.key === requestKey
   const totalCount = settled ? (result.data?.totalCount ?? 0) : 0
-  const totalPages = Math.max(Math.ceil(totalCount / PAGE_SIZE), 1)
+  // The API serves pages up to MAX_PAGE, so the pager never offers one past it.
+  const totalPages = Math.min(Math.max(Math.ceil(totalCount / PAGE_SIZE), 1), MAX_PAGE)
   // A page past the end (its last task was deleted, or an old link) shows as loading while it
   // moves to the last page, instead of saying there are no tasks.
   const pastLastPage = settled && !result.error && totalCount > 0 && query.page > totalPages
