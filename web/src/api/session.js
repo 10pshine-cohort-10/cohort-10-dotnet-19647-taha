@@ -78,6 +78,20 @@ export function getToken() {
   return readSession() ? cachedSession.token : null
 }
 
+// Calls listener with the current session, or null, after another tab signs in or out. Storage
+// events never fire in the tab that made the change. Returns the unsubscribe function.
+export function onSessionChangedElsewhere(listener) {
+  function handleStorage(event) {
+    // The key is null when the whole storage was cleared.
+    if (event.key !== SESSION_KEY && event.key !== null) return
+    cachedSession = loadStoredSession()
+    listener(readSession())
+  }
+
+  window.addEventListener('storage', handleStorage)
+  return () => window.removeEventListener('storage', handleStorage)
+}
+
 export function saveSession(response) {
   const session = {
     token: response?.token,

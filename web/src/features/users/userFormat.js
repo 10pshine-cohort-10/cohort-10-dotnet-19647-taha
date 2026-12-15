@@ -13,8 +13,10 @@ export function formatMemberSince(value) {
   return date.getMonth() === month - 1 ? monthYear.format(date) : 'Unknown'
 }
 
+// Reads a whole code point, so a name that starts outside the basic Unicode range is not cut in half.
 export function initialOf(name) {
-  return name?.trim().charAt(0).toUpperCase() || '?'
+  const [first = '?'] = name?.trim() ?? ''
+  return first.toUpperCase()
 }
 
 export function roleLabel(roles = []) {

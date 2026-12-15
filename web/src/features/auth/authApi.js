@@ -9,10 +9,11 @@ export async function register({ fullName, email, password }) {
   return data
 }
 
-export async function login({ email, password }) {
-  const { data } = await apiClient.post('/auth/login', {
-    email: email.trim(),
-    password,
-  })
+export async function login({ email, password }, { signal } = {}) {
+  const { data } = await apiClient.post(
+    '/auth/login',
+    { email: email.trim(), password },
+    { signal },
+  )
   return data
 }

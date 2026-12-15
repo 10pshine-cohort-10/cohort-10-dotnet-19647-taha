@@ -1,5 +1,5 @@
 import { WarningCircleIcon } from '@phosphor-icons/react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { parseApiError } from '../api/errors.js'
 import AuthLayout from '../components/AuthLayout.jsx'
@@ -24,6 +24,10 @@ export default function LoginPage() {
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const attemptRef = useRef(null)
+
+  // Leaving the page cancels the sign-in, so a late response cannot sign the user in.
+  useEffect(() => () => attemptRef.current?.abort(), [])
 
   function handleChange(event) {
     const { name, value } = event.target
@@ -40,12 +44,18 @@ export default function LoginPage() {
     setErrors(validationErrors)
     if (hasErrors(validationErrors)) return
 
+    attemptRef.current?.abort()
+    const attempt = new AbortController()
+    attemptRef.current = attempt
+
     setSubmitting(true)
     try {
-      const response = await loginRequest(values)
+      const response = await loginRequest(values, { signal: attempt.signal })
+      if (attempt.signal.aborted) return
       login(response)
       navigate(getRedirectPath(location.state?.from), { replace: true })
     } catch (error) {
+      if (attempt.signal.aborted) return
       const { message, fieldErrors } = parseApiError(
         error,
         ['email', 'password'],

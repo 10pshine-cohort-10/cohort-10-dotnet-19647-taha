@@ -123,6 +123,13 @@
   text-underline-offset: 4px;
 }
 
+.layout__confirm {
+  width: 100%;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-6);
+}
+
 .layout__main {
   width: 100%;
 }
@@ -155,6 +162,7 @@
     white-space: nowrap;
   }
 
+  .layout__confirm,
   .layout__main > section {
     padding-inline: var(--space-4);
   }

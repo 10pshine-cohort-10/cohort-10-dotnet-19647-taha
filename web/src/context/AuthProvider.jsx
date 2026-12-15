@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { clearSession, readSession, saveSession } from '../api/session.js'
+import {
+  clearSession,
+  onSessionChangedElsewhere,
+  readSession,
+  saveSession,
+} from '../api/session.js'
 import { AuthContext } from './authContext.js'
 
 // setTimeout overflows above 2^31 - 1 ms (about 24.8 days)
@@ -35,6 +40,9 @@ export default function AuthProvider({ children }) {
 
     return () => window.clearTimeout(timeoutId)
   }, [session, logout])
+
+  // Signing out (or in) in one tab does the same in every other open tab.
+  useEffect(() => onSessionChangedElsewhere(setSession), [])
 
   const value = useMemo(() => {
     const user = session?.user ?? null

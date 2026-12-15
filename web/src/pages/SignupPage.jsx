@@ -1,5 +1,5 @@
 import { WarningCircleIcon } from '@phosphor-icons/react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { parseApiError } from '../api/errors.js'
 import AuthLayout from '../components/AuthLayout.jsx'
@@ -18,6 +18,14 @@ export default function SignupPage() {
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const mountedRef = useRef(false)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
   function handleChange(event) {
     const { name, value } = event.target
@@ -37,6 +45,8 @@ export default function SignupPage() {
     setSubmitting(true)
     try {
       const response = await register(values)
+      // The user has left signup; a late response must not move them to the sign-in page.
+      if (!mountedRef.current) return
       navigate('/login', {
         state: { registeredEmail: response?.email ?? values.email.trim(), from },
       })
