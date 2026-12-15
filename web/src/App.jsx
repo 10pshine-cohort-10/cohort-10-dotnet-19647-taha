@@ -4,6 +4,7 @@ import GuestRoute from './components/GuestRoute.jsx'
 import Layout from './components/Layout.jsx'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
+import EditTaskPage from './pages/EditTaskPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import NewTaskPage from './pages/NewTaskPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
@@ -26,6 +27,7 @@ export default function App() {
           <Route path="tasks" element={<TaskListPage />} />
           <Route path="tasks/new" element={<NewTaskPage />} />
           <Route path="tasks/:id" element={<TaskDetailPage />} />
+          <Route path="tasks/:id/edit" element={<EditTaskPage />} />
           <Route path="profile" element={<ProfilePage />} />
           <Route element={<AdminRoute />}>
             <Route path="users" element={<UsersPage />} />

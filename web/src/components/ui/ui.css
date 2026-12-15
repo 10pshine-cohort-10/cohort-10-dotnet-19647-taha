@@ -56,6 +56,39 @@
   background: var(--green-100);
 }
 
+/* Destructive actions: solid in a confirm dialog, outlined where they first appear */
+.btn--danger {
+  color: var(--color-surface);
+  background: var(--color-error);
+  border-color: var(--color-error);
+}
+
+.btn--danger:hover:not(:disabled) {
+  background: var(--color-error-hover);
+  border-color: var(--color-error-hover);
+}
+
+.btn--danger-outline {
+  color: var(--color-error);
+  background: var(--color-surface);
+  border-color: var(--color-border);
+}
+
+.btn--danger-outline:hover:not(:disabled) {
+  background: var(--color-error-tint);
+  border-color: var(--color-error);
+}
+
+/* A router Link styled as a button keeps the button colours on hover */
+a.btn--primary:hover {
+  color: var(--color-on-primary);
+}
+
+a.btn--secondary:hover,
+a.btn--ghost:hover {
+  color: var(--color-primary);
+}
+
 /* Input */
 .field {
   display: flex;
@@ -246,4 +279,73 @@
   .skeleton {
     animation: none;
   }
+}
+
+/* Select */
+.field__select {
+  padding-right: var(--space-6);
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235a665c' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right var(--space-3) center;
+  cursor: pointer;
+}
+
+/* Form-level error, shown above a form's actions */
+.form-error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-error);
+  border-radius: var(--radius-control);
+  background: var(--color-error-tint);
+  color: var(--color-error);
+  font-size: var(--text-sm);
+}
+
+.form-error svg {
+  flex-shrink: 0;
+  margin-top: 0.125rem;
+}
+
+/* Confirm dialog */
+.confirm-dialog {
+  width: min(28rem, calc(100vw - 2rem));
+  padding: var(--space-6);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+}
+
+.confirm-dialog::backdrop {
+  background: rgb(28 42 33 / 0.55);
+}
+
+.confirm-dialog__title {
+  margin-bottom: var(--space-3);
+  font-size: var(--text-2xl);
+}
+
+.confirm-dialog__body {
+  margin-bottom: var(--space-5);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+
+.confirm-dialog__body strong {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.confirm-dialog .form-error {
+  margin-bottom: var(--space-4);
+}
+
+.confirm-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
 }
