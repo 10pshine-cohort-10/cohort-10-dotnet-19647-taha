@@ -17,7 +17,7 @@ import {
   assigneeLabel,
   formatDate,
   formatDueDate,
-  parseDate,
+  parseDueDate,
   priorityLabel,
 } from '../features/tasks/taskOptions.js'
 import { deleteTask, getTask } from '../features/tasks/tasksApi.js'
@@ -29,7 +29,7 @@ const DAY = 24 * 60 * 60 * 1000
 
 // "Due today", "Due in 3 days", "2 days overdue". Completed tasks get no hint.
 function dueHint(task) {
-  const due = parseDate(task.dueDate)
+  const due = parseDueDate(task.dueDate)
   if (!due || task.status === 'Completed') return null
   due.setHours(0, 0, 0, 0)
   const today = new Date()

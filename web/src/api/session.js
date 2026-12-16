@@ -1,21 +1,11 @@
-import {
-  deleteCurrentSession,
-  deleteStoredSessionIf,
-  readCurrentSession,
-  readStoredSession,
-  writeCurrentSession,
-  writeStoredSession,
-} from './sessionStore.js'
+import { deleteStoredSessionIf, readStoredSession, writeStoredSession } from './sessionStore.js'
 
-// Retries of a write or delete that was not confirmed: 2 s, 4 s, 8 s and so on, at most a minute
-// apart.
+// Storage holds one session record. A sign-in replaces it and a sign-out deletes it, each in one
+// transaction, so the last one to commit decides what a reload restores.
+
+// Retries of a delete that was not confirmed: 2 s, 4 s, 8 s and so on, at most a minute apart.
 const RETRY_BASE_MS = 2000
 const RETRY_MAX_MS = 60000
-// For a session whose expiry is unknown here.
-const MAX_UNTIMED_RETRIES = 10
-// A sign-in in another tab may have saved only one of its two records so far. After this long a
-// stored session that is not the current one is a leftover.
-const LEFTOVER_AGE_MS = 10000
 
 // This tab's session. Storage only seeds it at start-up and keeps it across reloads.
 let cachedSession = null
@@ -24,9 +14,11 @@ let restorePromise = null
 const knownSessions = new Map()
 // Called when this tab's session is cleared outside React (a 401), so the UI signs out at once.
 const signOutListeners = new Set()
-// Sessions signed out here, by token, that a reload might still restore.
-const unconfirmedSignOuts = new Set()
-const unconfirmedListeners = new Set()
+
+// Sign-outs that storage has not confirmed yet, by token: 'pending' during the first attempt to
+// delete this tab's session, then 'unconfirmed' while the delete is retried.
+const openSignOuts = new Map()
+const signOutStatusListeners = new Set()
 
 // Tells other tabs the id of a session that was signed out. Ids heard here are remembered, so a tab
 // that is still starting up cannot restore that session from a copy it has already read.
@@ -45,16 +37,17 @@ export function onSignedOut(listener) {
   return () => signOutListeners.delete(listener)
 }
 
-// Calls listener with true while a sign-out here is not confirmed in storage, and false once it is.
-export function onSignOutUnconfirmed(listener) {
-  unconfirmedListeners.add(listener)
-  return () => unconfirmedListeners.delete(listener)
+// Calls listener with 'pending' or 'unconfirmed' while a reload might still restore a session that
+// was signed out here, and with null once it cannot.
+export function onSignOutStatus(listener) {
+  signOutStatusListeners.add(listener)
+  return () => signOutStatusListeners.delete(listener)
 }
 
-function setSignOutUnconfirmed(token, unconfirmed) {
-  if (unconfirmed) unconfirmedSignOuts.add(token)
-  else unconfirmedSignOuts.delete(token)
-  unconfirmedListeners.forEach((listener) => listener(unconfirmedSignOuts.size > 0))
+function publishSignOutStatus() {
+  const statuses = [...openSignOuts.values()]
+  const status = statuses.includes('pending') ? 'pending' : (statuses[0] ?? null)
+  signOutStatusListeners.forEach((listener) => listener(status))
 }
 
 function isNonEmptyString(value) {
@@ -63,10 +56,9 @@ function isNonEmptyString(value) {
 
 function isValidSession(value) {
   if (value === null || typeof value !== 'object') return false
-  const { id, savedAt, token, expiresAt, user } = value
+  const { id, token, expiresAt, user } = value
   return (
     isNonEmptyString(id) &&
-    Number.isFinite(savedAt) &&
     isNonEmptyString(token) &&
     isNonEmptyString(expiresAt) &&
     !Number.isNaN(Date.parse(expiresAt)) &&
@@ -110,64 +102,49 @@ function retryDelay(attempt) {
   return Math.min(RETRY_BASE_MS * 2 ** attempt, RETRY_MAX_MS)
 }
 
-// Saves the session and makes it the one a reload may restore. A reload needs both records, so when
-// only one is saved it starts signed out instead of as a previous account. Whatever was not
-// confirmed is retried for as long as this is still the tab's session.
-async function persistSession(session, attempt = 0) {
-  if (cachedSession !== session || isExpired(session.expiresAt)) return
-  const results = await Promise.allSettled([
-    writeCurrentSession(session),
-    writeStoredSession(session),
-  ])
-  if (results.some(({ status }) => status === 'rejected')) {
-    setTimeout(() => persistSession(session, attempt + 1), retryDelay(attempt))
+// Deletes a signed-out session from storage, only if it is still the stored one, so a newer sign-in
+// is never removed. Until the delete is confirmed it is retried. Resolves after the first attempt.
+async function deleteSignedOutSession(session, attempt = 0) {
+  const { token, id, expiresAt } = session
+  try {
+    await deleteStoredSessionIf((stored) => {
+      if (stored?.token !== token) return false
+      // Sent inside the transaction: a tab that read the record did so before this, so it is
+      // already listening, and the delete cannot commit without the message having been sent.
+      signOutChannel.postMessage(id)
+      return true
+    })
+  } catch {
+    // A sign-in saved meanwhile has replaced the record, so there is nothing left to delete.
+    if (!openSignOuts.has(token)) return
+    // Failed, timed out or perhaps still committing. An expired session is never restored.
+    if (!isExpired(expiresAt)) {
+      openSignOuts.set(token, 'unconfirmed')
+      publishSignOutStatus()
+      setTimeout(() => {
+        if (openSignOuts.has(token)) deleteSignedOutSession(session, attempt + 1)
+      }, retryDelay(attempt))
+      return
+    }
   }
-}
-
-// Removes a signed-out session from storage, only if it is still the one with this token, so a
-// newer sign-in is never removed. Until the delete is confirmed it is retried. Resolves after the
-// first attempt, to true when a reload can no longer restore the session: either the session is
-// gone or it is no longer the current one.
-async function removeSignedOutSession(token, session, attempt = 0) {
-  const [deleted, uncurrented] = await Promise.allSettled([
-    deleteStoredSessionIf((stored) => stored?.token === token),
-    session ? deleteCurrentSession(session.id) : Promise.reject(new Error('Unknown session.')),
-  ])
-  const isDeleted = deleted.status === 'fulfilled'
-  const confirmed = isDeleted || uncurrented.status === 'fulfilled'
-  const worthRetrying = session ? !isExpired(session.expiresAt) : attempt + 1 < MAX_UNTIMED_RETRIES
-
-  // Said again for a tab that opened after the first message but read storage before this.
-  if (confirmed && session) signOutChannel.postMessage(session.id)
-  // An expired session is never restored, whatever is left in storage.
-  setSignOutUnconfirmed(token, !confirmed && !(session && isExpired(session.expiresAt)))
-
-  if (isDeleted) {
-    knownSessions.delete(token)
-  } else if (worthRetrying) {
-    setTimeout(() => removeSignedOutSession(token, session, attempt + 1), retryDelay(attempt))
-  }
-  return confirmed
+  knownSessions.delete(token)
+  openSignOuts.delete(token)
+  publishSignOutStatus()
 }
 
 // Loads the stored session once, at start-up. Resolves to the public session or null; never rejects.
 // Storage that fails or does not answer in time means starting signed out.
 export function restoreSession() {
-  restorePromise ??= Promise.all([readStoredSession(), readCurrentSession()])
-    .catch(() => [null, null])
-    .then(([stored, current]) => {
-      if (isUsable(stored) && stored.id === current?.id && !signedOutIds.has(stored.id)) {
-        // A sign-in that finished while storage was being read wins over the stored session.
-        if (!cachedSession) {
-          cachedSession = stored
-          knownSessions.set(stored.token, stored)
-        }
+  restorePromise ??= readStoredSession()
+    .catch(() => null)
+    .then((stored) => {
+      const isRestorable = (session) => isUsable(session) && !signedOutIds.has(session.id)
+      if (isRestorable(stored)) {
+        cachedSession = stored
+        knownSessions.set(stored.token, stored)
       } else if (stored !== null) {
-        // Drop an invalid, expired or leftover record, unless a newer sign-in has replaced it.
-        const isLeftover = Date.now() - stored.savedAt > LEFTOVER_AGE_MS
-        deleteStoredSessionIf(
-          (latest) => !isUsable(latest) || (isLeftover && latest.id === stored.id),
-        ).catch(ignoreStorageError)
+        // Drop an invalid, expired or signed-out record, unless a sign-in has replaced it meanwhile.
+        deleteStoredSessionIf((latest) => !isRestorable(latest)).catch(ignoreStorageError)
       }
       return readSession()
     })
@@ -192,12 +169,18 @@ export function getToken() {
   return readSession() ? cachedSession.token : null
 }
 
-// Signs this tab in at once and saves the session in the background, so a sign-in never waits for
-// storage and the token always belongs to the session returned here.
-export function saveSession(response) {
+function undoSignIn(session) {
+  openSignOuts.set(session.token, 'unconfirmed')
+  publishSignOutStatus()
+  deleteSignedOutSession(session)
+}
+
+// Saves the session, then signs this tab in. Saving replaces the stored session, so once this tab is
+// signed in a reload cannot restore an earlier account. If the save is not confirmed the sign-in
+// fails, and if signal is aborted meanwhile (the user left the sign-in page) it is undone.
+export async function saveSession(response, { signal } = {}) {
   const session = {
     id: newSessionId(),
-    savedAt: Date.now(),
     token: response?.token,
     expiresAt: response?.expiresAt,
     user: {
@@ -212,24 +195,43 @@ export function saveSession(response) {
     throw new Error('The sign-in response was incomplete. Try again.')
   }
 
-  cachedSession = session
-  knownSessions.set(session.token, session)
-  // Token and profile are stored as one record so they can never come from different sign-ins.
-  persistSession(session)
-  return toPublicSession(session)
+  try {
+    // Token and profile are stored as one record so they can never come from different sign-ins.
+    await writeStoredSession(session)
+  } catch {
+    // The write may still commit, so it is undone too. IndexedDB runs the delete after it.
+    undoSignIn(session)
+    throw new Error(
+      'Your browser could not save this sign-in, so you are not signed in. Try again.',
+    )
+  }
+
+  // The record of any earlier session was replaced, so its sign-out is complete.
+  openSignOuts.clear()
+
+  if (signal?.aborted) {
+    undoSignIn(session)
+  } else {
+    cachedSession = session
+    knownSessions.set(session.token, session)
+    publishSignOutStatus()
+  }
 }
 
-// Signs this tab out at once, then removes the session from storage. With a token (from a request
-// that got 401), only that session is cleared, so a newer sign-in is left alone. Resolves after one
-// bounded attempt: true when a reload can no longer restore the session, false when that is not
-// confirmed yet (see onSignOutUnconfirmed) and is being retried.
+// Signs this tab out at once, then deletes the session from storage. With a token (from a request
+// that got 401), only that session is cleared, so a newer sign-in is left alone. Resolves after the
+// first bounded attempt; onSignOutStatus reports whether storage has confirmed it.
 export async function clearSession(token = cachedSession?.token) {
-  if (!token) return true
   const session = knownSessions.get(token)
-  if (session) signOutChannel.postMessage(session.id)
-  if (cachedSession?.token === token) {
+  if (!session || openSignOuts.has(token)) return
+  signOutChannel.postMessage(session.id)
+
+  const isCurrent = cachedSession?.token === token
+  openSignOuts.set(token, isCurrent ? 'pending' : 'unconfirmed')
+  publishSignOutStatus()
+  if (isCurrent) {
     cachedSession = null
     signOutListeners.forEach((listener) => listener())
   }
-  return removeSignedOutSession(token, session)
+  await deleteSignedOutSession(session)
 }

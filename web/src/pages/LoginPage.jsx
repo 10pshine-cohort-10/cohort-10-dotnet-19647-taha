@@ -48,7 +48,8 @@ export default function LoginPage() {
     try {
       const response = await loginRequest(values, { signal: attempt.signal })
       if (attempt.signal.aborted) return
-      login(response)
+      await login(response, { signal: attempt.signal })
+      if (attempt.signal.aborted) return
       const from = location.state?.from
       navigate(getRedirectPath(from), { replace: true, state: getRedirectState(from) })
     } catch (error) {
@@ -75,7 +76,7 @@ export default function LoginPage() {
         {signOutUnconfirmed && (
           <p className="auth-form__error" role="alert">
             <WarningCircleIcon size={18} aria-hidden="true" />
-            You are signed out here, but this browser has not confirmed that your saved session was
+            You are signed out, but this browser has not confirmed that your saved session was
             removed. Keep this page open until this message goes away.
           </p>
         )}

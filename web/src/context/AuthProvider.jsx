@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   clearSession,
   onSignedOut,
-  onSignOutUnconfirmed,
+  onSignOutStatus,
   readSession,
   restoreSession,
   saveSession,
@@ -16,7 +16,8 @@ const MAX_TIMEOUT_MS = 2_147_483_647
 export default function AuthProvider({ children }) {
   const [restoring, setRestoring] = useState(true)
   const [session, setSession] = useState(null)
-  const [signOutUnconfirmed, setSignOutUnconfirmed] = useState(false)
+  // 'pending' or 'unconfirmed' until storage confirms a sign-out, otherwise null.
+  const [signOutStatus, setSignOutStatus] = useState(null)
 
   useEffect(() => {
     let active = true
@@ -33,11 +34,21 @@ export default function AuthProvider({ children }) {
   // A request rejected with 401 signed this tab out; the protected routes then send the user to
   // sign in, remembering the page they were on.
   useEffect(() => onSignedOut(() => setSession(null)), [])
-  useEffect(() => onSignOutUnconfirmed(setSignOutUnconfirmed), [])
+  useEffect(() => onSignOutStatus(setSignOutStatus), [])
 
-  // Throws if the sign-in response is incomplete.
-  const login = useCallback((response) => {
-    setSession(saveSession(response))
+  // Closing or reloading the page would stop the delete and its retries, so the browser asks first.
+  useEffect(() => {
+    if (!signOutStatus) return undefined
+    const askBeforeLeaving = (event) => event.preventDefault()
+    window.addEventListener('beforeunload', askBeforeLeaving)
+    return () => window.removeEventListener('beforeunload', askBeforeLeaving)
+  }, [signOutStatus])
+
+  // Resolves once this tab is signed in; rejects if the sign-in response is incomplete or the session
+  // could not be saved. Reads the session back, so it always matches the token requests use.
+  const login = useCallback(async (response, options) => {
+    await saveSession(response, options)
+    setSession(readSession())
   }, [])
 
   const logout = useCallback(async () => {
@@ -67,13 +78,14 @@ export default function AuthProvider({ children }) {
       user,
       isAuthenticated: user !== null,
       isAdmin: Array.isArray(user?.roles) && user.roles.includes('Admin'),
-      signOutUnconfirmed,
+      signOutUnconfirmed: signOutStatus === 'unconfirmed',
       login,
       logout,
     }
-  }, [session, signOutUnconfirmed, login, logout])
+  }, [session, signOutStatus, login, logout])
 
-  if (restoring) {
+  // After a sign-out, the sign-in page waits for storage to confirm it, for one attempt at most.
+  if (restoring || signOutStatus === 'pending') {
     return <SessionRestoring />
   }
 

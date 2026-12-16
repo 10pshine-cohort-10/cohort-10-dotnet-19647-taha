@@ -1,7 +1,8 @@
 import Skeleton from './ui/Skeleton.jsx'
 import './SessionRestoring.css'
 
-// Shown while the saved session is read from storage, before any route can decide on a redirect.
+// Shown while the saved session is read from storage, before any route can decide on a redirect, and
+// while a sign-out is being confirmed.
 export default function SessionRestoring() {
   return (
     <div className="session-restoring" aria-busy="true">
