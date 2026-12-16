@@ -96,6 +96,7 @@ function EditTask({ id }) {
                 }
               : null
           }
+          currentCategoryName={task.categoryName}
           submitLabel="Save changes"
           submitting={submitting}
           onSubmit={handleSubmit}

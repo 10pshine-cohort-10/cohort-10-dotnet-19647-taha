@@ -13,7 +13,7 @@ import { hasErrors, validateLogin } from '../features/auth/validation.js'
 export default function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { login } = useAuth()
+  const { login, signOutUnconfirmed } = useAuth()
   const registeredEmail = location.state?.registeredEmail ?? ''
 
   const [values, setValues] = useState({ email: registeredEmail, password: '' })
@@ -48,7 +48,7 @@ export default function LoginPage() {
     try {
       const response = await loginRequest(values, { signal: attempt.signal })
       if (attempt.signal.aborted) return
-      await login(response)
+      login(response)
       const from = location.state?.from
       navigate(getRedirectPath(from), { replace: true, state: getRedirectState(from) })
     } catch (error) {
@@ -70,6 +70,13 @@ export default function LoginPage() {
         {registeredEmail && !formError && (
           <p className="auth-form__notice" role="status">
             Your account has been created. Sign in to continue.
+          </p>
+        )}
+        {signOutUnconfirmed && (
+          <p className="auth-form__error" role="alert">
+            <WarningCircleIcon size={18} aria-hidden="true" />
+            You are signed out here, but this browser has not confirmed that your saved session was
+            removed. Keep this page open until this message goes away.
           </p>
         )}
         {formError && (

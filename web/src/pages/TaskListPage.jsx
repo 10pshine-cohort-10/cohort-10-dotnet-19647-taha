@@ -11,7 +11,7 @@ import { listStateFor } from '../features/tasks/listLocation.js'
 import { getCategories, getTasks } from '../features/tasks/tasksApi.js'
 import {
   assigneeLabel,
-  formatDate,
+  formatDueDate,
   isOverdue,
   PRIORITIES,
   priorityLabel,
@@ -232,7 +232,7 @@ export default function TaskListPage() {
                   <td
                     className={isOverdue(task) ? 'task-table__due is-overdue' : 'task-table__due'}
                   >
-                    {formatDate(task.dueDate) ?? 'No due date'}
+                    {formatDueDate(task.dueDate) ?? 'No due date'}
                   </td>
                 </tr>
               ))}

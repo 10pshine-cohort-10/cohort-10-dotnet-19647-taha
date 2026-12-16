@@ -57,8 +57,18 @@ export function formatDate(value) {
   return date ? dateFormat.format(date) : null
 }
 
+// A due date is a calendar day. Only its date part is read, as the edit form does, so a value with a
+// time or an offset shows the same day in every time zone.
+function dueDay(value) {
+  return value?.slice(0, 10)
+}
+
+export function formatDueDate(value) {
+  return formatDate(dueDay(value))
+}
+
 export function isOverdue(task) {
-  const due = parseDate(task.dueDate)
+  const due = parseDate(dueDay(task.dueDate))
   if (!due || task.status === 'Completed') return false
   const today = new Date()
   today.setHours(0, 0, 0, 0)

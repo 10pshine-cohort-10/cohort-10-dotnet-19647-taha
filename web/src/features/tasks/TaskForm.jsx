@@ -36,11 +36,13 @@ function assigneeHint({ isAdmin, assigneeLocked, assigneesFailed }) {
 }
 
 // mode: 'create' or 'edit'.
+// currentCategoryName: the name of initialValues.categoryId, so it stays selectable too.
 // currentAssignee: { id, name, deleted } of the task being edited, so it stays selectable.
 export default function TaskForm({
   mode = 'create',
   initialValues = emptyTask,
   currentAssignee = null,
+  currentCategoryName = null,
   submitLabel,
   submitting = false,
   onSubmit,
@@ -89,6 +91,17 @@ export default function TaskForm({
   ) {
     assigneeOptions.push({ id: currentAssignee.id, fullName: currentAssignee.name })
   }
+  // The task's category stays an option while the list is loading, or if it fails to load.
+  const categoryOptions = [...categories]
+  if (
+    initialValues.categoryId &&
+    !categoryOptions.some(({ id }) => id === initialValues.categoryId)
+  ) {
+    categoryOptions.push({
+      id: initialValues.categoryId,
+      name: currentCategoryName ?? 'Selected category',
+    })
+  }
   const assigneeChoices = assigneeOptions.length + (keepsUnassigned ? 2 : 1)
 
   function handleChange(event) {
@@ -125,7 +138,7 @@ export default function TaskForm({
       ? submitError.message.replace(FIELD_ERRORS_MESSAGE, '').trim()
       : (submitError?.message ?? '')
 
-  const categoryName = categories.find(({ id }) => id === values.categoryId)?.name
+  const categoryName = categoryOptions.find(({ id }) => id === values.categoryId)?.name
   let assigneeName = assigneeOptions.find(({ id }) => id === values.assignedToId)?.fullName
   if (values.assignedToId === user?.id) assigneeName = user?.fullName
   if (values.assignedToId === '') assigneeName = 'Unassigned'
@@ -208,7 +221,7 @@ export default function TaskForm({
               }
             >
               <option value="">No category</option>
-              {categories.map(({ id, name }) => (
+              {categoryOptions.map(({ id, name }) => (
                 <option key={id} value={id}>
                   {name}
                 </option>

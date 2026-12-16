@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   clearSession,
   onSignedOut,
+  onSignOutUnconfirmed,
   readSession,
   restoreSession,
   saveSession,
@@ -15,6 +16,7 @@ const MAX_TIMEOUT_MS = 2_147_483_647
 export default function AuthProvider({ children }) {
   const [restoring, setRestoring] = useState(true)
   const [session, setSession] = useState(null)
+  const [signOutUnconfirmed, setSignOutUnconfirmed] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -31,12 +33,11 @@ export default function AuthProvider({ children }) {
   // A request rejected with 401 signed this tab out; the protected routes then send the user to
   // sign in, remembering the page they were on.
   useEffect(() => onSignedOut(() => setSession(null)), [])
+  useEffect(() => onSignOutUnconfirmed(setSignOutUnconfirmed), [])
 
-  // Resolves once the session is saved; rejects if the sign-in response is incomplete.
-  const login = useCallback(async (response) => {
-    const saved = await saveSession(response)
-    setSession(saved)
-    return saved
+  // Throws if the sign-in response is incomplete.
+  const login = useCallback((response) => {
+    setSession(saveSession(response))
   }, [])
 
   const logout = useCallback(async () => {
@@ -66,10 +67,11 @@ export default function AuthProvider({ children }) {
       user,
       isAuthenticated: user !== null,
       isAdmin: Array.isArray(user?.roles) && user.roles.includes('Admin'),
+      signOutUnconfirmed,
       login,
       logout,
     }
-  }, [session, login, logout])
+  }, [session, signOutUnconfirmed, login, logout])
 
   if (restoring) {
     return <SessionRestoring />

@@ -16,6 +16,7 @@ import StatusBadge from '../features/tasks/StatusBadge.jsx'
 import {
   assigneeLabel,
   formatDate,
+  formatDueDate,
   parseDate,
   priorityLabel,
 } from '../features/tasks/taskOptions.js'
@@ -210,7 +211,7 @@ function TaskDetail({ id }) {
                 <div>
                   <dt>Due</dt>
                   <dd>
-                    {formatDate(task.dueDate) ?? 'No due date'}
+                    {formatDueDate(task.dueDate) ?? 'No due date'}
                     {hint && (
                       <span className={`task-facts__hint${hint.overdue ? ' is-overdue' : ''}`}>
                         {hint.text}
