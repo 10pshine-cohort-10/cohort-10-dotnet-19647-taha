@@ -167,14 +167,14 @@ export function writeStoredSession(session, { signal } = {}) {
 }
 
 // Reads and deletes in one transaction, so a session saved by a newer sign-in is never removed
-// because an older one was checked first.
+// because an older one was checked first. shouldDelete is called inside the transaction every time,
+// with null when nothing is stored.
 export function deleteStoredSessionIf(shouldDelete) {
   return runTransaction('readwrite', (store) => {
     const request = store.get(SESSION_KEY)
     request.onsuccess = () => {
-      if (request.result !== undefined && shouldDelete(request.result)) {
-        store.delete(SESSION_KEY)
-      }
+      const stored = request.result ?? null
+      if (shouldDelete(stored) && stored !== null) store.delete(SESSION_KEY)
     }
   })
 }

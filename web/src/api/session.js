@@ -111,8 +111,9 @@ async function deleteSignedOutSession(session, attempt = 0) {
   signOutChannel.postMessage(id)
   try {
     await deleteStoredSessionIf((stored) => {
-      // Sent again inside the transaction: a tab that read the record did so before this, so it is
-      // already listening, and the delete cannot commit without the message having been sent.
+      // Sent again inside the transaction, also when nothing is stored any more: a tab that read
+      // the record did so before this, so it is already listening, and the delete cannot commit
+      // without the message having been sent.
       signOutChannel.postMessage(id)
       return stored?.token === token
     })
@@ -171,6 +172,8 @@ export function getToken() {
   return readSession() ? cachedSession.token : null
 }
 
+const EXPIRED_SIGN_IN = 'This sign-in had already expired. Try again.'
+
 // Saves the session, then signs this tab in. Saving replaces the stored session, so once this tab
 // is signed in a reload cannot restore an earlier account. If it cannot be saved the sign-in fails,
 // and if signal is aborted meanwhile (the user left the sign-in page) the save is cancelled. Either
@@ -192,6 +195,10 @@ export async function saveSession(response, { signal } = {}) {
   if (!isValidSession(session)) {
     throw new Error('The sign-in response was incomplete. Try again.')
   }
+  // Checked before saving, so an unusable sign-in never replaces a session another tab saved.
+  if (isExpired(session.expiresAt)) {
+    throw new Error(EXPIRED_SIGN_IN)
+  }
 
   try {
     // Token and profile are stored as one record so they can never come from different sign-ins.
@@ -211,8 +218,22 @@ export async function saveSession(response, { signal } = {}) {
     if (signedOut) signOutChannel.postMessage(signedOut.id)
   }
   openSignOuts.clear()
-  cachedSession = session
   knownSessions.set(session.token, session)
+
+  // Another tab can read the record as soon as it commits, and may have signed it out before this
+  // tab heard that the save was done. Like start-up, this tab then refuses the session, and it is
+  // removed from storage as any signed-out session is.
+  const expired = isExpired(session.expiresAt)
+  if (expired || signedOutIds.has(session.id)) {
+    openSignOuts.set(session.token, 'unconfirmed')
+    publishSignOutStatus()
+    deleteSignedOutSession(session)
+    throw new Error(
+      expired ? EXPIRED_SIGN_IN : 'This sign-in was signed out before it finished. Sign in again.',
+    )
+  }
+
+  cachedSession = session
   publishSignOutStatus()
 }
 
