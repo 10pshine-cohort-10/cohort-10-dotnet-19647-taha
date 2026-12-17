@@ -3,6 +3,9 @@
   <PropertyGroup>
     <SonarQubeExclude Condition="'$(MSBuildProjectName)' == 'TaskManager.Tests'">false</SonarQubeExclude>
     <SonarQubeTestProject Condition="'$(MSBuildProjectName)' == 'TaskManager.Tests'">true</SonarQubeTestProject>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
 
 </Project>
