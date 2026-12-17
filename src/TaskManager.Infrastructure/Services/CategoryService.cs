@@ -142,7 +142,7 @@ public sealed class CategoryService : ICategoryService
                 throw;
             }
 
-            _logger.LogWarning("Category name {CategoryName} was taken by a concurrent request", name);
+            _logger.LogWarning(exception, "Category name {CategoryName} was taken by a concurrent request", name);
             throw DuplicateNameException();
         }
     }
