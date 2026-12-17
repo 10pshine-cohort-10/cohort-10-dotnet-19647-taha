@@ -1,0 +1,8 @@
+<Project>
+
+  <PropertyGroup>
+    <SonarQubeExclude Condition="'$(MSBuildProjectName)' == 'TaskManager.Tests'">false</SonarQubeExclude>
+    <SonarQubeTestProject Condition="'$(MSBuildProjectName)' == 'TaskManager.Tests'">true</SonarQubeTestProject>
+  </PropertyGroup>
+
+</Project>
