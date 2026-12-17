@@ -106,13 +106,15 @@ function retryDelay(attempt) {
 // is never removed. Until the delete is confirmed it is retried. Resolves after the first attempt.
 async function deleteSignedOutSession(session, attempt = 0) {
   const { token, id, expiresAt } = session
+  // Sent on every attempt, also when a newer sign-in has replaced the record: another tab may still
+  // be using this session, or starting up with a copy it has already read.
+  signOutChannel.postMessage(id)
   try {
     await deleteStoredSessionIf((stored) => {
-      if (stored?.token !== token) return false
-      // Sent inside the transaction: a tab that read the record did so before this, so it is
+      // Sent again inside the transaction: a tab that read the record did so before this, so it is
       // already listening, and the delete cannot commit without the message having been sent.
       signOutChannel.postMessage(id)
-      return true
+      return stored?.token === token
     })
   } catch {
     // A sign-in saved meanwhile has replaced the record, so there is nothing left to delete.
@@ -169,15 +171,10 @@ export function getToken() {
   return readSession() ? cachedSession.token : null
 }
 
-function undoSignIn(session) {
-  openSignOuts.set(session.token, 'unconfirmed')
-  publishSignOutStatus()
-  deleteSignedOutSession(session)
-}
-
 // Saves the session, then signs this tab in. Saving replaces the stored session, so once this tab is
-// signed in a reload cannot restore an earlier account. If the save is not confirmed the sign-in
-// fails, and if signal is aborted meanwhile (the user left the sign-in page) it is undone.
+// signed in a reload cannot restore an earlier account. If it cannot be saved the sign-in fails, and
+// if signal is aborted meanwhile (the user left the sign-in page) the save is cancelled. Either way
+// the stored session stays as it was.
 export async function saveSession(response, { signal } = {}) {
   const session = {
     id: newSessionId(),
@@ -197,10 +194,9 @@ export async function saveSession(response, { signal } = {}) {
 
   try {
     // Token and profile are stored as one record so they can never come from different sign-ins.
-    await writeStoredSession(session)
+    await writeStoredSession(session, { signal })
   } catch {
-    // The write may still commit, so it is undone too. IndexedDB runs the delete after it.
-    undoSignIn(session)
+    if (signal?.aborted) return
     throw new Error(
       'Your browser could not save this sign-in, so you are not signed in. Try again.',
     )
@@ -210,7 +206,10 @@ export async function saveSession(response, { signal } = {}) {
   openSignOuts.clear()
 
   if (signal?.aborted) {
-    undoSignIn(session)
+    // Left while the save was already committing, too late to cancel it, so it is deleted instead.
+    openSignOuts.set(session.token, 'unconfirmed')
+    publishSignOutStatus()
+    deleteSignedOutSession(session)
   } else {
     cachedSession = session
     knownSessions.set(session.token, session)
@@ -224,7 +223,6 @@ export async function saveSession(response, { signal } = {}) {
 export async function clearSession(token = cachedSession?.token) {
   const session = knownSessions.get(token)
   if (!session || openSignOuts.has(token)) return
-  signOutChannel.postMessage(session.id)
 
   const isCurrent = cachedSession?.token === token
   openSignOuts.set(token, isCurrent ? 'pending' : 'unconfirmed')

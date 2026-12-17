@@ -60,7 +60,11 @@ function openDatabase() {
 // transaction is aborted (rolled back) if it has. A transaction that is already committing cannot
 // be aborted, so a write or delete that timed out may still take effect: callers must treat a
 // rejection as "not confirmed", never as "did not happen".
-function runTransaction(mode, work) {
+//
+// With waitForOutcome, a rejection does mean that nothing was stored: if the transaction is already
+// committing it is left to finish, and its own event (the browser always sends one) settles the
+// promise, even after the deadline. Aborting signal gives up at once, in the same way.
+function runTransaction(mode, work, { signal, waitForOutcome = false } = {}) {
   return new Promise((resolve, reject) => {
     let settled = false
     let transaction = null
@@ -70,19 +74,31 @@ function runTransaction(mode, work) {
       if (settled) return
       settled = true
       clearTimeout(timer)
+      signal?.removeEventListener('abort', cancel)
       finish(value)
     }
 
-    const timer = setTimeout(() => {
+    function giveUp(error) {
       if (transaction) {
         try {
           transaction.abort()
         } catch {
-          // Already committing or finished; the caller still gets its answer now.
+          // Already committing or finished; unless the outcome matters, the caller gets its answer now.
+          if (waitForOutcome) return
         }
       }
-      settle(reject, new Error('Storage did not respond in time.'))
-    }, OPERATION_TIMEOUT_MS)
+      settle(reject, error)
+    }
+
+    function cancel() {
+      giveUp(new Error('The storage operation was cancelled.'))
+    }
+
+    const timer = setTimeout(
+      () => giveUp(new Error('Storage did not respond in time.')),
+      OPERATION_TIMEOUT_MS,
+    )
+    signal?.addEventListener('abort', cancel)
 
     function start(reopened) {
       openDatabase().then(
@@ -139,10 +155,15 @@ export function readStoredSession() {
   })
 }
 
-export function writeStoredSession(session) {
-  return runTransaction('readwrite', (store) => {
-    store.put(session, SESSION_KEY)
-  })
+// A rejection means the session was not stored and the previous record is untouched.
+export function writeStoredSession(session, { signal } = {}) {
+  return runTransaction(
+    'readwrite',
+    (store) => {
+      store.put(session, SESSION_KEY)
+    },
+    { signal, waitForOutcome: true },
+  )
 }
 
 // Reads and deletes in one transaction, so a session saved by a newer sign-in is never removed
