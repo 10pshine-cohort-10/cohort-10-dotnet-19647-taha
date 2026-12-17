@@ -85,7 +85,7 @@ function toPublicSession(session) {
 }
 
 function ignoreStorageError() {
-  // Storage is unavailable; the session lives in memory only.
+  // Only for clean-up of records that are never restored anyway (expired or signed out).
 }
 
 function newSessionId() {
@@ -134,8 +134,8 @@ async function deleteSignedOutSession(session, attempt = 0) {
   publishSignOutStatus()
 }
 
-// Loads the stored session once, at start-up. Resolves to the public session or null; never rejects.
-// Storage that fails or does not answer in time means starting signed out.
+// Loads the stored session once, at start-up. Resolves to the public session or null; never
+// rejects. Storage that fails or does not answer in time means starting signed out.
 export function restoreSession() {
   restorePromise ??= readStoredSession()
     .catch(() => null)
@@ -145,7 +145,7 @@ export function restoreSession() {
         cachedSession = stored
         knownSessions.set(stored.token, stored)
       } else if (stored !== null) {
-        // Drop an invalid, expired or signed-out record, unless a sign-in has replaced it meanwhile.
+        // Drop an invalid, expired or signed-out record, unless a sign-in has since replaced it.
         deleteStoredSessionIf((latest) => !isRestorable(latest)).catch(ignoreStorageError)
       }
       return readSession()
@@ -171,10 +171,11 @@ export function getToken() {
   return readSession() ? cachedSession.token : null
 }
 
-// Saves the session, then signs this tab in. Saving replaces the stored session, so once this tab is
-// signed in a reload cannot restore an earlier account. If it cannot be saved the sign-in fails, and
-// if signal is aborted meanwhile (the user left the sign-in page) the save is cancelled. Either way
-// the stored session stays as it was.
+// Saves the session, then signs this tab in. Saving replaces the stored session, so once this tab
+// is signed in a reload cannot restore an earlier account. If it cannot be saved the sign-in fails,
+// and if signal is aborted meanwhile (the user left the sign-in page) the save is cancelled. Either
+// way the stored session stays as it was. A save that was already committing can no longer be
+// cancelled, so it completes the sign-in: a stored session always belongs to a signed-in tab.
 export async function saveSession(response, { signal } = {}) {
   const session = {
     id: newSessionId(),
@@ -202,19 +203,17 @@ export async function saveSession(response, { signal } = {}) {
     )
   }
 
-  // The record of any earlier session was replaced, so its sign-out is complete.
-  openSignOuts.clear()
-
-  if (signal?.aborted) {
-    // Left while the save was already committing, too late to cancel it, so it is deleted instead.
-    openSignOuts.set(session.token, 'unconfirmed')
-    publishSignOutStatus()
-    deleteSignedOutSession(session)
-  } else {
-    cachedSession = session
-    knownSessions.set(session.token, session)
-    publishSignOutStatus()
+  // The record of any earlier session was replaced, so its sign-out is complete and its retries
+  // stop. They also told other tabs that it was signed out, so that is said once more here: a tab
+  // that read it before this save is already listening.
+  for (const token of openSignOuts.keys()) {
+    const signedOut = knownSessions.get(token)
+    if (signedOut) signOutChannel.postMessage(signedOut.id)
   }
+  openSignOuts.clear()
+  cachedSession = session
+  knownSessions.set(session.token, session)
+  publishSignOutStatus()
 }
 
 // Signs this tab out at once, then deletes the session from storage. With a token (from a request

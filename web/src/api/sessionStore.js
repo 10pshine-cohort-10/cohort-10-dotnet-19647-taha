@@ -83,7 +83,7 @@ function runTransaction(mode, work, { signal, waitForOutcome = false } = {}) {
         try {
           transaction.abort()
         } catch {
-          // Already committing or finished; unless the outcome matters, the caller gets its answer now.
+          // Already committing or finished. Unless the outcome matters, the caller is answered now.
           if (waitForOutcome) return
         }
       }

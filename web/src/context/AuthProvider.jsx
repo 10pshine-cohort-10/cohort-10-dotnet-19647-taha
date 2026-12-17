@@ -44,8 +44,9 @@ export default function AuthProvider({ children }) {
     return () => window.removeEventListener('beforeunload', askBeforeLeaving)
   }, [signOutStatus])
 
-  // Resolves once this tab is signed in; rejects if the sign-in response is incomplete or the session
-  // could not be saved. Reads the session back, so it always matches the token requests use.
+  // Resolves once this tab is signed in, or with nothing changed if options.signal cancelled the
+  // save in time; rejects if the sign-in response is incomplete or the session could not be saved.
+  // Reads the session back, so it always matches the token requests use.
   const login = useCallback(async (response, options) => {
     await saveSession(response, options)
     setSession(readSession())
