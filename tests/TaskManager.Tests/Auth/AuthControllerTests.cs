@@ -1,4 +1,6 @@
+using System.Reflection;
 using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
@@ -21,6 +23,61 @@ public sealed class AuthControllerTests
 
         var ok = Assert.IsType<OkObjectResult>(result);
         Assert.Same(response, ok.Value);
+    }
+
+    [Fact]
+    public async Task LoginSuccess_ReturnsOkWithAuthResponse()
+    {
+        var response = CreateResponse();
+        var controller = CreateController(AuthResult.Success(response));
+
+        var result = await controller.Login(new LoginRequest(), CancellationToken.None);
+
+        var ok = Assert.IsType<OkObjectResult>(result);
+        Assert.Same(response, ok.Value);
+    }
+
+    [Fact]
+    public async Task Register_PassesTheRequestAndTokenThroughUnchanged()
+    {
+        var service = new StubAuthService(AuthResult.Success(CreateResponse()));
+        var controller = CreateController(service);
+        var request = new RegisterRequest { Email = "ben@example.com", Password = "StrongPass1", FullName = "Ben Ortiz" };
+        using var cancellation = new CancellationTokenSource();
+
+        await controller.Register(request, cancellation.Token);
+
+        Assert.Same(request, service.LastRegister);
+        Assert.Equal(cancellation.Token, service.LastToken);
+    }
+
+    [Fact]
+    public async Task Login_PassesTheRequestAndTokenThroughUnchanged()
+    {
+        var service = new StubAuthService(AuthResult.Success(CreateResponse()));
+        var controller = CreateController(service);
+        var request = new LoginRequest { Email = "ben@example.com", Password = "StrongPass1" };
+        using var cancellation = new CancellationTokenSource();
+
+        await controller.Login(request, cancellation.Token);
+
+        Assert.Same(request, service.LastLogin);
+        Assert.Equal(cancellation.Token, service.LastToken);
+    }
+
+    [Fact]
+    public void Controller_IsAnonymous()
+    {
+        Assert.NotNull(typeof(AuthController).GetCustomAttribute<AllowAnonymousAttribute>());
+    }
+
+    [Fact]
+    public void RegisterRequest_HasNoRoleProperty()
+    {
+        var names = typeof(RegisterRequest).GetProperties().Select(p => p.Name);
+
+        Assert.DoesNotContain("Role", names);
+        Assert.DoesNotContain("Roles", names);
     }
 
     [Fact]
@@ -62,13 +119,16 @@ public sealed class AuthControllerTests
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<RegisterRequest>(json, JsonSerializerOptions.Web));
     }
 
-    private static AuthController CreateController(AuthResult result)
+    private static AuthController CreateController(AuthResult result) =>
+        CreateController(new StubAuthService(result));
+
+    private static AuthController CreateController(StubAuthService service)
     {
         var services = new ServiceCollection()
             .AddSingleton<ProblemDetailsFactory, TestProblemDetailsFactory>()
             .BuildServiceProvider();
         var httpContext = new DefaultHttpContext { RequestServices = services };
-        return new AuthController(new StubAuthService(result))
+        return new AuthController(service)
         {
             ControllerContext = new ControllerContext { HttpContext = httpContext },
         };
@@ -84,11 +144,25 @@ public sealed class AuthControllerTests
 
     private sealed class StubAuthService(AuthResult result) : IAuthService
     {
-        public Task<AuthResult> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken = default) =>
-            Task.FromResult(result);
+        public RegisterRequest? LastRegister { get; private set; }
 
-        public Task<AuthResult> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default) =>
-            Task.FromResult(result);
+        public LoginRequest? LastLogin { get; private set; }
+
+        public CancellationToken LastToken { get; private set; }
+
+        public Task<AuthResult> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken = default)
+        {
+            LastRegister = request;
+            LastToken = cancellationToken;
+            return Task.FromResult(result);
+        }
+
+        public Task<AuthResult> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
+        {
+            LastLogin = request;
+            LastToken = cancellationToken;
+            return Task.FromResult(result);
+        }
     }
 
     private sealed class TestProblemDetailsFactory : ProblemDetailsFactory
