@@ -151,9 +151,13 @@ public sealed class CategoryService : ICategoryService
     {
         // Compare upper-cased so InMemory tests match SQL Server's case-insensitive collation.
         var normalizedName = name.ToUpperInvariant();
+
+        // ToUpper runs in SQL (UPPER); the culture and StringComparison overloads have no translation.
+#pragma warning disable CA1304, CA1311, CA1862
         return _context.Categories.AnyAsync(
             category => category.Name.ToUpper() == normalizedName && category.Id != excludeId,
             cancellationToken);
+#pragma warning restore CA1304, CA1311, CA1862
     }
 
     private static ValidationException DuplicateNameException() =>
