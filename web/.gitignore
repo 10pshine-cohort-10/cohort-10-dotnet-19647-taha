@@ -28,3 +28,7 @@ dist-ssr
 
 # Environment
 .env
+
+# Analysis output
+artifacts/
+coverage/
