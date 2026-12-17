@@ -1,0 +1,14 @@
+root = true
+
+# Analyzer severities (Week 5, matched to the Sonar rule set)
+[*.cs]
+dotnet_analyzer_diagnostic.category-Security.severity = error
+dotnet_diagnostic.CA2007.severity = none
+dotnet_diagnostic.IDE0058.severity = none
+dotnet_diagnostic.CA1848.severity = suggestion
+# Log arguments are plain property reads; source-generated LoggerMessage is not adopted (see CA1848).
+dotnet_diagnostic.CA1873.severity = suggestion
+
+[tests/**.cs]
+# Test names follow Method_Scenario_Result.
+dotnet_diagnostic.CA1707.severity = none
