@@ -85,16 +85,17 @@ public class AppDbContext : IdentityDbContext<User, IdentityRole<Guid>, Guid>
     {
         var softDeletableTypes = builder.Model.GetEntityTypes()
             .Where(t => typeof(ISoftDeletable).IsAssignableFrom(t.ClrType) && t.BaseType is null)
+            .Select(t => t.ClrType)
             .ToList();
 
-        foreach (var entityType in softDeletableTypes)
+        foreach (var clrType in softDeletableTypes)
         {
-            var parameter = Expression.Parameter(entityType.ClrType, "entity");
+            var parameter = Expression.Parameter(clrType, "entity");
             var notDeleted = Expression.Equal(
                 Expression.Property(parameter, nameof(ISoftDeletable.IsDeleted)),
                 Expression.Constant(false));
 
-            builder.Entity(entityType.ClrType).HasQueryFilter(Expression.Lambda(notDeleted, parameter));
+            builder.Entity(clrType).HasQueryFilter(Expression.Lambda(notDeleted, parameter));
         }
     }
 }
