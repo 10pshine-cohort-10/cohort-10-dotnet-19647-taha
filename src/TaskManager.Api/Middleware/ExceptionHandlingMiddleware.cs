@@ -64,6 +64,11 @@ public sealed class ExceptionHandlingMiddleware
 
         context.Response.Clear();
         context.Response.StatusCode = status;
-        return context.Response.WriteAsJsonAsync(problem, problem.GetType(), options: null, contentType: ProblemJson);
+        return context.Response.WriteAsJsonAsync(
+            problem,
+            problem.GetType(),
+            options: null,
+            contentType: ProblemJson,
+            cancellationToken: context.RequestAborted);
     }
 }
