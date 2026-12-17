@@ -192,9 +192,12 @@ public sealed class TaskService : ITaskService
         {
             // Upper-cased so InMemory tests match SQL Server's case-insensitive collation.
             var term = query.Search.Trim().ToUpperInvariant();
+            // ToUpper and Contains run in SQL (UPPER, LIKE); the culture and StringComparison overloads have no translation.
+#pragma warning disable CA1304, CA1311, CA1862
             tasks = tasks.Where(task =>
                 task.Title.ToUpper().Contains(term)
                 || (task.Description != null && task.Description.ToUpper().Contains(term)));
+#pragma warning restore CA1304, CA1311, CA1862
         }
 
         return tasks;
