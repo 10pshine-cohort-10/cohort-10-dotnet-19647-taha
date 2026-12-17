@@ -496,3 +496,6 @@ logs/
 node_modules/
 dist/
 .env
+
+# Test and analysis output (artifacts/ and TestResults/ are covered above)
+.sonarqube/
