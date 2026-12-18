@@ -2,6 +2,12 @@ export const NETWORK_ERROR_MESSAGE =
   'Could not reach the server. Check your connection and try again.'
 export const FIELD_ERRORS_MESSAGE = 'Check the highlighted fields.'
 const DEFAULT_FALLBACK = 'Something went wrong. Try again.'
+export const UNEXPECTED_RESPONSE_MESSAGE = 'The server sent an unexpected response. Try again.'
+
+// For a response that arrived but doesn't have the expected shape (for example null).
+export function unexpectedResponseError() {
+  return new Error(UNEXPECTED_RESPONSE_MESSAGE)
+}
 
 function toCamelCase(key) {
   return key ? key.charAt(0).toLowerCase() + key.slice(1) : key

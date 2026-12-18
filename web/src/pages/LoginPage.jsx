@@ -7,12 +7,8 @@ import Button from '../components/ui/Button.jsx'
 import Input from '../components/ui/Input.jsx'
 import useAuth from '../context/useAuth.js'
 import { login as loginRequest } from '../features/auth/authApi.js'
+import { getRedirectPath, getRedirectState } from '../features/auth/redirect.js'
 import { hasErrors, validateLogin } from '../features/auth/validation.js'
-
-function getRedirectPath(from) {
-  if (!from?.pathname || from.pathname === '/login' || from.pathname === '/signup') return '/'
-  return `${from.pathname}${from.search ?? ''}${from.hash ?? ''}`
-}
 
 export default function LoginPage() {
   const navigate = useNavigate()
@@ -43,8 +39,9 @@ export default function LoginPage() {
     setSubmitting(true)
     try {
       const response = await loginRequest(values)
-      login(response)
-      navigate(getRedirectPath(location.state?.from), { replace: true })
+      await login(response)
+      const from = location.state?.from
+      navigate(getRedirectPath(from), { replace: true, state: getRedirectState(from) })
     } catch (error) {
       const { message, fieldErrors } = parseApiError(
         error,

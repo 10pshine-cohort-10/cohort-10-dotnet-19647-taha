@@ -1,27 +1,28 @@
 :root {
-  /* Forest green (primary) */
-  --green-900: #0f2e22;
-  --green-800: #163d2e;
-  --green-700: #1f5641;
-  --green-600: #2a6b52;
-  --green-200: #c9dccf;
-  --green-100: #e3ede6;
+  /* Muted forest (primary) */
+  --green-900: #1c2a21;
+  --green-800: #24352b;
+  --green-700: #2f4538;
+  --green-600: #3c5545;
+  --green-200: #d2d9c8;
+  --green-100: #e6ebdf;
 
   /* Brass (accent) */
-  --brass-text: #7a5f2a;
-  --brass-fill: #b08d4c;
-  --brass-tint: #f1e8d6;
+  --brass-text: #7a5f2e;
+  --brass-fill: #a88a52;
+  --brass-tint: #f1eada;
 
-  /* Neutrals */
-  --color-bg: #f6f5ef;
-  --color-surface: #fbfaf6;
-  --color-border: #dedcd2;
-  --color-text: #1c211e;
-  --color-muted: #5d655f;
+  /* Neutrals: ivory and pale sage */
+  --color-bg: #f6f3ea;
+  --color-surface: #fbf9f3;
+  --color-border: #e2e2d6;
+  --color-text: #1c2a21;
+  --color-muted: #5a665c;
 
   /* Feedback */
-  --color-error: #a23b2c;
-  --color-error-tint: #f5e4e0;
+  --color-error: #7a3b24;
+  --color-error-hover: #63301d;
+  --color-error-tint: #f3e7e0;
 
   /* Semantic aliases */
   --color-primary: var(--green-800);
@@ -30,8 +31,8 @@
   --color-focus: var(--brass-fill);
 
   /* Radius */
-  --radius-control: 4px;
-  --radius-panel: 6px;
+  --radius-control: 3px;
+  --radius-panel: 4px;
 
   /* Spacing */
   --space-1: 0.25rem;
@@ -44,8 +45,8 @@
   --space-8: 4rem;
 
   /* Fonts */
-  --font-heading: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
-  --font-body: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-heading: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --font-body: 'Hanken Grotesk Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   /* Type scale */
   --text-xs: 0.75rem;
