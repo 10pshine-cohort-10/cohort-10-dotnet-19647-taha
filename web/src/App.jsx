@@ -1,5 +1,7 @@
 import { Route, Routes } from 'react-router'
+import GuestRoute from './components/GuestRoute.jsx'
 import Layout from './components/Layout.jsx'
+import ProtectedRoute from './components/ProtectedRoute.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import NewTaskPage from './pages/NewTaskPage.jsx'
@@ -12,14 +14,18 @@ import TaskListPage from './pages/TaskListPage.jsx'
 export default function App() {
   return (
     <Routes>
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/signup" element={<SignupPage />} />
-      <Route element={<Layout />}>
-        <Route index element={<DashboardPage />} />
-        <Route path="tasks" element={<TaskListPage />} />
-        <Route path="tasks/new" element={<NewTaskPage />} />
-        <Route path="tasks/:id" element={<TaskDetailPage />} />
-        <Route path="profile" element={<ProfilePage />} />
+      <Route element={<GuestRoute />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/signup" element={<SignupPage />} />
+      </Route>
+      <Route element={<ProtectedRoute />}>
+        <Route element={<Layout />}>
+          <Route index element={<DashboardPage />} />
+          <Route path="tasks" element={<TaskListPage />} />
+          <Route path="tasks/new" element={<NewTaskPage />} />
+          <Route path="tasks/:id" element={<TaskDetailPage />} />
+          <Route path="profile" element={<ProfilePage />} />
+        </Route>
       </Route>
       <Route path="*" element={<NotFoundPage />} />
     </Routes>

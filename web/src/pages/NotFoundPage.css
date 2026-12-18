@@ -1,0 +1,18 @@
+.not-found {
+  display: grid;
+  place-items: center;
+  padding: var(--space-6) var(--space-4);
+}
+
+.not-found__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 28rem;
+  text-align: center;
+}
+
+.not-found__text {
+  color: var(--color-muted);
+}
