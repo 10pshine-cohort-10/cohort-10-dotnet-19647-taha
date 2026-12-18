@@ -1,8 +1,10 @@
+using Microsoft.Extensions.Hosting;
 using Serilog;
-using Serilog.Events;
+using TaskManager.Api.Authorization;
+using TaskManager.Api.Extensions;
+using TaskManager.Api.Middleware; // <<< replace with the line printed by the command above
 using TaskManager.Application;
 using TaskManager.Infrastructure;
-using TaskManager.Api.Middleware;
 
 Log.Logger = new LoggerConfiguration()
     .WriteTo.Console()
@@ -14,24 +16,24 @@ try
 
     var builder = WebApplication.CreateBuilder(args);
 
-        builder.Services.AddSerilog((services, lc) => lc
-        .ReadFrom.Configuration(builder.Configuration)
+    builder.Host.UseSerilog((context, services, configuration) => configuration
+        .ReadFrom.Configuration(context.Configuration)
         .ReadFrom.Services(services));
 
     builder.Services.AddApplication();
-    builder.Services.AddInfrastructure();
+    builder.Services.AddInfrastructure(builder.Configuration);
+    builder.Services.AddJwtAuthentication();
+    builder.Services.AddAuthorizationPolicies();
+    builder.Services.AddWebAppCors(builder.Configuration);
     builder.Services.AddControllers();
     builder.Services.AddOpenApi();
 
     var app = builder.Build();
 
-        app.UseSerilogRequestLogging(options =>
-    {
-        options.EnrichDiagnosticContext = (diagnosticContext, httpContext) =>
-            diagnosticContext.Set("UserName", httpContext.User.Identity?.Name ?? "anonymous");
-    });
+    await app.Services.InitialiseDatabaseAsync();
 
-        app.UseMiddleware<ExceptionHandlingMiddleware>();
+    app.UseSerilogRequestLogging();
+    app.UseMiddleware<ExceptionHandlingMiddleware>();
 
     if (app.Environment.IsDevelopment())
     {
@@ -39,6 +41,8 @@ try
     }
 
     app.UseHttpsRedirection();
+    app.UseCors(CorsExtensions.PolicyName);
+    app.UseAuthentication();
     app.UseAuthorization();
     app.MapControllers();
 
