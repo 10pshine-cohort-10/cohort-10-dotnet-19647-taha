@@ -4,10 +4,14 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using TaskManager.Application.Auth;
+using TaskManager.Application.Categories;
+using TaskManager.Application.Dashboard;
+using TaskManager.Application.Tasks;
 using TaskManager.Application.Users;
 using TaskManager.Domain.Entities;
 using TaskManager.Infrastructure.Identity;
 using TaskManager.Infrastructure.Persistence;
+using TaskManager.Infrastructure.Services;
 
 namespace TaskManager.Infrastructure;
 
@@ -33,6 +37,32 @@ public static class DependencyInjection
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);
         services.AddScoped<DatabaseInitializer>();
         services.AddIdentityServices();
+        services.AddFeatureServices(configuration);
+
+        return services;
+    }
+
+    public static IServiceCollection AddFeatureServices(this IServiceCollection services, IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        // The key is optional; without one AutoMapper only logs a license warning.
+        var licenseKey = configuration["AutoMapper:LicenseKey"];
+        services.AddAutoMapper(
+            cfg =>
+            {
+                if (!string.IsNullOrWhiteSpace(licenseKey))
+                {
+                    cfg.LicenseKey = licenseKey;
+                }
+            },
+            typeof(CategoryMappingProfile).Assembly);
+
+        services.AddScoped<ICategoryService, CategoryService>();
+        services.AddScoped<ITaskService, TaskService>();
+        services.AddScoped<IDashboardService, DashboardService>();
+        services.AddScoped<IUserManagementService, UserManagementService>();
 
         return services;
     }

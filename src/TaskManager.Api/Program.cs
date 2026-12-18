@@ -1,9 +1,12 @@
+using System.Text.Json.Serialization;
 using Microsoft.Extensions.Hosting;
 using Serilog;
 using TaskManager.Api.Authorization;
 using TaskManager.Api.Extensions;
-using TaskManager.Api.Middleware; // <<< replace with the line printed by the command above
+using TaskManager.Api.Middleware;
+using TaskManager.Api.Services;
 using TaskManager.Application;
+using TaskManager.Application.Common;
 using TaskManager.Infrastructure;
 
 Log.Logger = new LoggerConfiguration()
@@ -25,7 +28,10 @@ try
     builder.Services.AddJwtAuthentication();
     builder.Services.AddAuthorizationPolicies();
     builder.Services.AddWebAppCors(builder.Configuration);
-    builder.Services.AddControllers();
+    builder.Services.AddControllers()
+        .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+    builder.Services.AddHttpContextAccessor();
+    builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
     builder.Services.AddOpenApi();
 
     var app = builder.Build();

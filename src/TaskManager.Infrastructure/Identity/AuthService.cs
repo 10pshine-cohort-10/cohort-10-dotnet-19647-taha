@@ -89,21 +89,8 @@ public sealed class AuthService : IAuthService
             return AuthResult.Fail(AuthFailure.InvalidCredentials, "Invalid email or password.");
         }
 
-        if (user.IsDeleted)
-        {
-            if (!await _userManager.CheckPasswordAsync(user, request.Password))
-            {
-                await _userManager.AccessFailedAsync(user);
-                _logger.LogWarning("Login failed for deactivated user {UserId} {Email}", user.Id, request.Email);
-                return AuthResult.Fail(AuthFailure.InvalidCredentials, "Invalid email or password.");
-            }
-
-            _logger.LogWarning("Login rejected for deactivated user {UserId} {Email}", user.Id, request.Email);
-            return AuthResult.Fail(
-                AuthFailure.AccountDeleted,
-                "This account has been deactivated. Contact an administrator.");
-        }
-
+        // Lockout is checked before any password check, deactivated accounts included,
+        // so every guess counts towards the limit.
         if (await _userManager.IsLockedOutAsync(user))
         {
             _logger.LogWarning("Login failed for locked out user {UserId} {Email}", user.Id, request.Email);
@@ -112,7 +99,13 @@ public sealed class AuthService : IAuthService
 
         if (!await _userManager.CheckPasswordAsync(user, request.Password))
         {
-            await _userManager.AccessFailedAsync(user);
+            var failedResult = await _userManager.AccessFailedAsync(user);
+            if (!failedResult.Succeeded)
+            {
+                _logger.LogWarning("Could not record a failed login for {UserId}: {Errors}",
+                    user.Id, DescribeErrors(failedResult));
+            }
+
             if (await _userManager.IsLockedOutAsync(user))
             {
                 _logger.LogWarning("Login failed for locked out user {UserId} {Email}", user.Id, request.Email);
@@ -123,7 +116,24 @@ public sealed class AuthService : IAuthService
             return AuthResult.Fail(AuthFailure.InvalidCredentials, "Invalid email or password.");
         }
 
-        await _userManager.ResetAccessFailedCountAsync(user);
+        if (user.IsDeleted)
+        {
+            _logger.LogWarning("Login rejected for deactivated user {UserId} {Email}", user.Id, request.Email);
+            return AuthResult.Fail(
+                AuthFailure.AccountDeleted,
+                "This account has been deactivated. Contact an administrator.");
+        }
+
+        // Fails with ConcurrencyFailure when another request changed the user meanwhile,
+        // for example a parallel login that locked the account or an admin deleting it.
+        var resetResult = await _userManager.ResetAccessFailedCountAsync(user);
+        if (!resetResult.Succeeded)
+        {
+            _logger.LogWarning("Login for {UserId} {Email} stopped because the user changed during sign-in: {Errors}",
+                user.Id, request.Email, DescribeErrors(resetResult));
+            return AuthResult.Fail(AuthFailure.InvalidCredentials, "Sign-in could not be completed. Try again.");
+        }
+
         var authResponse = await CreateResponseAsync(user);
         _logger.LogInformation("User logged in {UserId} {Email}", user.Id, request.Email);
         return AuthResult.Success(authResponse);
@@ -164,6 +174,9 @@ public sealed class AuthService : IAuthService
             throw new InvalidOperationException($"Could not assign the User role: {errors}");
         }
     }
+
+    private static string DescribeErrors(IdentityResult result) =>
+        string.Join(", ", result.Errors.Select(error => error.Code));
 
     private static string MapIdentityErrorField(string errorCode)
     {

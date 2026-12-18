@@ -53,16 +53,52 @@ public sealed class DatabaseInitializer
 
     private async Task SeedRolesAsync()
     {
-        foreach (var role in Roles.All)
+        foreach (var roleName in Roles.All)
         {
-            if (await _roleManager.RoleExistsAsync(role))
+            if (await _roleManager.RoleExistsAsync(roleName))
             {
                 continue;
             }
 
-            EnsureSucceeded(await _roleManager.CreateAsync(new IdentityRole<Guid>(role)), $"create role '{role}'");
-            _logger.LogInformation("Created role {Role}", role);
+            var role = new IdentityRole<Guid>(roleName);
+            IdentityResult result;
+            try
+            {
+                result = await _roleManager.CreateAsync(role);
+            }
+            catch (DbUpdateException)
+            {
+                // Another instance starting at the same time can create the role first; RoleNameIndex
+                // then rejects this insert. Carry on only if the role really exists now.
+                if (!await RoleWasCreatedElsewhereAsync(role))
+                {
+                    throw;
+                }
+
+                continue;
+            }
+
+            if (result.Succeeded)
+            {
+                _logger.LogInformation("Created role {Role}", roleName);
+            }
+            else if (!await RoleWasCreatedElsewhereAsync(role))
+            {
+                EnsureSucceeded(result, $"create role '{roleName}'");
+            }
         }
+    }
+
+    private async Task<bool> RoleWasCreatedElsewhereAsync(IdentityRole<Guid> role)
+    {
+        _context.Entry(role).State = EntityState.Detached;
+        var exists = await _roleManager.RoleExistsAsync(role.Name!);
+        if (exists)
+        {
+            _logger.LogInformation("Role {Role} was created by another instance", role.Name);
+        }
+
+        return exists;
     }
 
     private async Task SeedAdminAsync(CancellationToken cancellationToken)
@@ -73,27 +109,10 @@ public sealed class DatabaseInitializer
             return;
         }
 
-        var normalizedEmail = _userManager.NormalizeEmail(_seedAdmin.Email);
-        var existing = await _userManager.Users
-            .IgnoreQueryFilters()
-            .SingleOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail, cancellationToken);
-
+        var existing = await FindSeedAccountAsync(cancellationToken);
         if (existing is not null)
         {
-            // Never promote an existing account on the strength of its email alone.
-            // The registrant chose their own password, so they could be anyone.
-            if (await _userManager.IsInRoleAsync(existing, Roles.Admin))
-            {
-                _logger.LogInformation("Default admin {Email} already exists", _seedAdmin.Email);
-            }
-            else
-            {
-                _logger.LogError(
-                    "An account with {Email} already exists without the Admin role, so it was not promoted. " +
-                    "Use a different SeedAdmin:Email or remove that account.",
-                    _seedAdmin.Email);
-            }
-
+            await CheckExistingAccountAsync(existing);
             return;
         }
 
@@ -107,13 +126,85 @@ public sealed class DatabaseInitializer
 
         // Create and role assignment succeed together, so a failure can't leave an admin without the role.
         await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            var created = await _userManager.CreateAsync(admin, _seedAdmin.Password);
+            if (!created.Succeeded && IsDuplicateAccount(created))
+            {
+                // Another instance committed the account after the lookup above.
+                await transaction.RollbackAsync(cancellationToken);
+                await CheckAccountCreatedElsewhereAsync(cancellationToken);
+                return;
+            }
 
-        EnsureSucceeded(await _userManager.CreateAsync(admin, _seedAdmin.Password), "create the default admin");
-        EnsureSucceeded(await _userManager.AddToRoleAsync(admin, Roles.Admin), "assign the Admin role");
-        await transaction.CommitAsync(cancellationToken);
+            EnsureSucceeded(created, "create the default admin");
+            EnsureSucceeded(await _userManager.AddToRoleAsync(admin, Roles.Admin), "assign the Admin role");
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            // Another instance inserted the same email at the same moment and the unique index rejected
+            // this one. Roll back, then accept the account only if it exists now.
+            await transaction.RollbackAsync(cancellationToken);
+            _context.ChangeTracker.Clear();
+            if (await FindSeedAccountAsync(cancellationToken) is null)
+            {
+                throw;
+            }
+
+            await CheckAccountCreatedElsewhereAsync(cancellationToken);
+            return;
+        }
 
         _logger.LogInformation("Created default admin {Email}", _seedAdmin.Email);
     }
+
+    private Task<User?> FindSeedAccountAsync(CancellationToken cancellationToken)
+    {
+        var normalizedEmail = _userManager.NormalizeEmail(_seedAdmin.Email);
+        return _userManager.Users
+            .IgnoreQueryFilters()
+            .SingleOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail, cancellationToken);
+    }
+
+    private async Task CheckAccountCreatedElsewhereAsync(CancellationToken cancellationToken)
+    {
+        _context.ChangeTracker.Clear();
+        var existing = await FindSeedAccountAsync(cancellationToken)
+            ?? throw new InvalidOperationException(
+                "Could not create the default admin: its email was reported as taken, but no account has it.");
+
+        _logger.LogInformation("Default admin {Email} was created by another instance", _seedAdmin.Email);
+        await CheckExistingAccountAsync(existing);
+    }
+
+    // Never promote an existing account on the strength of its email alone.
+    // The registrant chose their own password, so they could be anyone.
+    private async Task CheckExistingAccountAsync(User existing)
+    {
+        if (!await _userManager.IsInRoleAsync(existing, Roles.Admin))
+        {
+            _logger.LogError(
+                "An account with {Email} already exists without the Admin role, so it was not promoted. " +
+                "Use a different SeedAdmin:Email or remove that account.",
+                _seedAdmin.Email);
+        }
+        else if (existing.IsDeleted)
+        {
+            _logger.LogError(
+                "The default admin {Email} exists but is deactivated, so it can't sign in. " +
+                "Restore that account or use a different SeedAdmin:Email.",
+                _seedAdmin.Email);
+        }
+        else
+        {
+            _logger.LogInformation("Default admin {Email} already exists", _seedAdmin.Email);
+        }
+    }
+
+    private static bool IsDuplicateAccount(IdentityResult result) =>
+        result.Errors.Any()
+        && result.Errors.All(error => error.Code is "DuplicateUserName" or "DuplicateEmail");
 
     private static void EnsureSucceeded(IdentityResult result, string action)
     {
